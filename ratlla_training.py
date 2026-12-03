@@ -251,6 +251,8 @@ def finish(app):
     if app._tr_finished:return
     g=app._ac_board;k=app._ac_kind;p=profile(k)
     if p["moves"]>app._tr_before["moves"]:
+        from ratlla_replay import archive_game
+        archive_game(k,g,app._tr_human,"coach","hard",persist=False)
         p["games"]+=1
         if g.winner:p["wins" if g.winner==app._tr_human else "losses"]+=1
         elif g.draw:p["draws"]+=1
@@ -359,7 +361,8 @@ def draw_report(app,p,mouse,session=False):
         ac.btn(p,REPORT_BACK,"Torna a l'entrenador",mouse)
         ac.btn(p,REPORT_PLAY,"Una altra partida",mouse,True,True)
     else:
-        ac.btn(p,PLAY,"Juga contra l'entrenador",mouse,True,True)
+        ac.btn(p,(24,646,318,42),"Juga contra l'entrenador",mouse,True,True)
+        ac.btn(p,(358,646,318,42),"Revisa les meves partides",mouse,True,True)
         ac.btn(p,BACK,"Acadèmia",mouse)
         p.text({"attack":"Prioritat: atac","defense":"Prioritat: defensa","balanced":"Perfil en aprenentatge"}[focus],670,704,18,MUTED,align="right")
 
@@ -468,7 +471,10 @@ def process_training(app,events):
             if contains(BACK,pos):app.state="academy";return
             for k,r in zip(GAMES,TABS):
                 if contains(r,pos):app._ac_kind=k;return
-            if contains(PLAY,pos):start(app);return
+            if contains((24,646,318,42),pos):start(app);return
+            if contains((358,646,318,42),pos):
+                from ratlla_replay import open_library
+                open_library(app);return
         elif app.state=="academy_report":
             if contains(REPORT_BACK,pos):app.state="academy_coach";return
             if contains(REPORT_PLAY,pos):start(app);return

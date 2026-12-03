@@ -31,10 +31,14 @@ def normalize_training(raw):
         result[k]=p
     return result
 
+def normalize_archive(raw):
+    if not isinstance(raw,list):return []
+    return [r for r in raw[-16:] if isinstance(r,dict) and r.get("kind") in GAMES and isinstance(r.get("initial"),dict) and isinstance(r.get("moves"),list) and 1<=len(r["moves"])<=200 and all(m is None or type(m) is int or (isinstance(m,list) and 2<=len(m)<=4 and all(v is None or type(v) is int for v in m)) for m in r["moves"])]
+
 def normalize(raw,points=0):
     raw=raw if isinstance(raw,dict) else {}
     result={"unlocked":bool(raw.get("unlocked") is True or points>=UNLOCK or raw.get("coach") is True),
-            "coach":raw.get("coach") is True,"sessions":{},"training":normalize_training(raw.get("training"))}
+            "coach":raw.get("coach") is True,"sessions":{},"training":normalize_training(raw.get("training")),"archive":normalize_archive(raw.get("archive"))}
     sessions=raw.get("sessions",{})
     if isinstance(sessions,dict):
         for k in GAMES:
@@ -52,6 +56,7 @@ def progress():
         p["unlocked"]=True
         A["write_save"]()
     if "training" not in p:p["training"]=normalize_training({})
+    p.setdefault("archive",[])
     return p
 
 def buy(save):
@@ -751,13 +756,16 @@ def open_coach(app):
 def install(namespace):
     from ratlla_training import draw_training, process_training, update_training
     from ratlla_bots import install as install_bots
+    from ratlla_replay import install as install_replay, draw_replay, process_replay, update_replay, STATES
     global A
     A=namespace
     install_bots(namespace)
+    install_replay(namespace)
     App=A["App"];pg=A["pygame"]
     old_process,old_draw,old_update,old_bot=App.process,App.draw,App.update,App.bot_step
     def process(app,events):
         from ratlla_home import contains
+        if app.state in STATES:return process_replay(app,events)
         if app.state in ("academy_coach","academy_training","academy_report"):
             return process_training(app,events)
         if app.state in ("academy","academy_round"):
@@ -781,6 +789,8 @@ def install(namespace):
                     open_coach(app);return
         return old_process(app,events)
     def draw(app):
+        if app.state in STATES:
+            A["select_screen"](False);draw_replay(app);return
         if app.state in ("academy_coach","academy_training","academy_report"):
             A["select_screen"](False);draw_training(app);return
         if app.state in ("academy","academy_round"):
@@ -791,11 +801,13 @@ def install(namespace):
             else:btn(painter(),COACH,"Entrenador",A["mouse_pos"](),True,True)
     def update(app):
         progress()
+        if app.state in STATES:return update_replay(app)
         if app.state in ("academy_coach","academy_training","academy_report"):
             return update_training(app)
         if app.state in ("academy","academy_round") or (app.state=="play" and getattr(app,"_ac_coach_open",False)):return
         return old_update(app)
     def bot(app):
+        if app.state in STATES:return
         if app.state in ("academy_coach","academy_training","academy_report"):return
         if getattr(app,"_ac_coach_open",False):return
         return old_bot(app)

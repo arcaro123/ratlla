@@ -176,3 +176,35 @@ for level in main.LEVELS:
     for m in (0,6,1,6,2,5):a.play("c4",g,m)
     assert bot.choose(g,g.turn)==3,level
 print("All difficulty configurations and tactical defenses passed.")
+
+import ratlla_replay as replay
+for k in a.GAMES:
+    g=a.fresh(k)
+    for _ in range(4):
+        moves=a.legal(k,g)
+        if not moves:break
+        a.play(k,g,moves[0])
+    before=copy.deepcopy(g.snapshot())
+    rec=replay.make_record(k,g,main.FIRST[k],"bot","medium")
+    assert rec and len(rec["moves"])==len(g.stack),k
+    restored=replay.load_initial(rec)
+    for m in rec["moves"]:replay.apply_record(k,restored,m)
+    assert replay.position_data(k,g)==replay.position_data(k,restored),k
+    assert g.snapshot()==before,k
+g=a.fresh("c4")
+for m in (0,6,1,6,2,5,3):a.play("c4",g,m)
+rec=replay.make_record("c4",g,2,"bot","medium")
+app=main.App();app._rp_error=""
+replay.select_record(app,rec)
+while app.state=="academy_scan":replay.scan_one(app)
+assert app.state=="academy_replay" and app._rp_reviews
+app._rp_index=next(i for i,L in enumerate(app._rp_reviews) if L["move"]==5 and L["best"]==3)
+main.select_screen(False);replay.draw_replay(app)
+app._rp_view="best";replay.draw_replay(app)
+replay.branch_start(app)
+assert app._ac_board.turn==2 and app.state=="academy_branch"
+replay.branch_submit(app,3)
+assert app._ac_board.grid[3][0]==2 and g.grid[3][0]==1
+replay.draw_replay(app)
+replay.branch_finish(app);replay.draw_replay(app)
+print("Archived games and independent alternate continuations passed.")
