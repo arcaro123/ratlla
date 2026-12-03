@@ -1,0 +1,344 @@
+"""Personal adaptive opponent and persistent, game-specific practice reports."""
+import copy
+import time
+import ratlla_academy as ac
+from ratlla_home import contains, SIDE, PANEL, GOLD, IVORY, MUTED, LINE, ACTIVE
+
+GAMES=ac.GAMES
+LABELS=ac.LABELS
+ADVICE={
+    "morris":(("Prepara dues línies de tres alhora.","Aprofita fitxes que poden completar més d'una línia."),
+              ("Bloqueja les línies de dos del rival.","Vigila les fitxes que poden moure's i completar una línia.")),
+    "c4":(("Crea dues amenaces de quatre en torns futurs.","Controla les columnes centrals i evita donar suport al rival."),
+          ("Abans de jugar, busca una victòria rival immediata.","No deixis una casella de suport sota una amenaça rival.")),
+    "chess":(("Busca captures segures, escacs i amenaces dobles.","Activa les peces abans d'iniciar un atac al rei."),
+             ("Comprova escacs, captures i amenaces del rival.","Protegeix les peces penjades i la seguretat del rei.")),
+    "go":(("Pressiona grups amb poques llibertats i captura en atari.","Connecta les pedres per construir influència i territori."),
+          ("Salva grups amb una o dues llibertats.","Connecta grups febles i evita l'autocaptura.")),
+    "shogi":(("Combina peces del tauler amb les peces de la mà.","Busca promocions i amenaces coordinades al rei."),
+             ("Vigila també les peces capturades que el rival pot posar.","Protegeix el rei i evita perdre peces sense compensació.")),
+}
+TABS=tuple((24+i*131,116,124,39) for i in range(5))
+PLAY=(24,646,652,42)
+BACK=(24,695,210,40)
+FINISH=(448,695,228,40)
+PASS=(275,695,163,40)
+REPORT_BACK=(24,695,242,40)
+REPORT_PLAY=(350,695,326,40)
+
+def profile(k):
+    return ac.progress()["training"][k]
+
+def percent(p,success,total):
+    return None if not p[total] else round(100*p[success]/p[total])
+
+def weak(p):
+    a=percent(p,"attack_good","attacks")
+    d=percent(p,"defense_good","defenses")
+    if p["attacks"]<2 and p["defenses"]<2:return "balanced"
+    if a is None:return "defense" if d<75 else "balanced"
+    if d is None:return "attack" if a<75 else "balanced"
+    if min(a,d)>=85:return "balanced"
+    return "defense" if d<=a else "attack"
+
+def flip(k,g):
+    h=copy.deepcopy(g)
+    if k=="morris":h.turn="B" if h.turn=="W" else "W";h.selected_point=None
+    elif k=="c4":h.turn=3-h.turn
+    elif k=="go":h.cur=3-h.cur
+    else:h.side=-h.side
+    return h
+
+def tactical_gain(k,g,m):
+    if k=="morris":
+        b=ac.morris_bot(g);return 12 if b.apply(1 if g.turn=="W" else 2,m) else 0
+    if k=="c4":
+        h=copy.deepcopy(g);h.drop(m,g.turn);return 12 if h.winner else 0
+    if k=="go":
+        res=ac.A["go_play"](g.board,m,g.cur)
+        return min(12,2*res[1]) if res else 0
+    v=abs(g.board[m[1]])
+    values=(0,1,3,3,5,9,12) if k=="chess" else (0,1,3,3,4,5,8,10,12,5,5,5,5,10,12)
+    return (values[v] if v<len(values) else 0)+(2 if m[2] else 0)
+
+def threat(k,g):
+    if g.winner or g.draw:return 0
+    if k=="morris":
+        b=ac.morris_bot(g);role=1 if g.turn=="W" else 2;wins=0
+        for m in b.moves(role):
+            win=b.apply(role,m);b.undo(role,m);wins+=int(win)
+        return min(12,6*wins)
+    if k=="c4":
+        wins=0
+        for c in range(7):
+            if g.legal(c):
+                row=g.grid[c].index(0);g.grid[c][row]=g.turn
+                try:wins+=int(bool(g.find_four(c,row,g.turn)))
+                finally:g.grid[c][row]=0
+        return min(12,6*wins)
+    if k=="go":
+        seen=set();danger=0
+        for i,v in enumerate(g.board):
+            if v!=3-g.cur or i in seen:continue
+            group,libs=ac.A["go_group"](g.board,i);seen.update(group)
+            if len(libs)==1:
+                point=next(iter(libs))
+                if g.is_legal(point):danger=max(danger,min(12,2*len(group)))
+        return danger
+    moves=ac.legal(k,g)
+    return max((tactical_gain(k,g,m) for m in moves),default=0)
+
+def features(k,g,m,own_before=None):
+    if own_before is None:own_before=threat(k,g)
+    gain=tactical_gain(k,g,m)
+    h=copy.deepcopy(g);ac.play(k,h,m)
+    if h.winner:return (12,0)
+    if h.draw:return (gain,0)
+    own_after=threat(k,flip(k,h))
+    return (min(12,gain+max(0,own_after-own_before)),threat(k,h))
+
+def observe(k,g,m,ranked,p):
+    """Compare actual play to a local engine suggestion, not an absolute rating."""
+    if not ranked:return "", ""
+    scores=dict(ranked);best,top=ranked[0]
+    own=threat(k,g);enemy=threat(k,flip(k,g))
+    attack,risk=features(k,g,m,own)
+    target_attack,target_risk=features(k,g,best,own) if m!=best else (attack,risk)
+    good=top-scores[m]<=1e-6
+    p["moves"]+=1;p["best"]+=int(good);p["aggressive"]+=int(attack>=2)
+    attack_note=defense_note=""
+    if max(attack,target_attack)>0:
+        p["attacks"]+=1
+        success=good or attack>=target_attack
+        p["attack_good"]+=int(success)
+        attack_note=("Bona oportunitat d'atac: "+ac.notation(k,m) if success else
+                     "Atac a millorar: "+ac.notation(k,m)+"; valora "+ac.notation(k,best))
+        p["last_attack"]=attack_note
+    if max(enemy,risk,target_risk)>0:
+        p["defenses"]+=1
+        success=good or risk<=target_risk
+        p["defense_good"]+=int(success)
+        defense_note=("Bona defensa: "+ac.notation(k,m) if success else
+                      "Defensa a millorar: "+ac.notation(k,m)+"; valora "+ac.notation(k,best))
+        p["last_defense"]=defense_note
+    return attack_note,defense_note
+
+def adaptive_move(k,g,ranked,p):
+    if not ranked:return None
+    best,top=ranked[0]
+    if top>=9000 and k!="go":return best
+    focus=weak(p)
+    if focus=="balanced":return best
+    # Stay near the engine's best result while choosing a style that tests
+    # the weaker skill, rather than deliberately gifting a win.
+    scale=ac.SCORE_SCALE[k]
+    options=[(m,v) for m,v in ranked[:5] if top-v<=scale*.75]
+    own=threat(k,g)
+    def value(item):
+        m,v=item
+        attack,risk=features(k,g,m,own)
+        style=attack if focus=="defense" else -risk
+        return v/scale+style*.18
+    return max(options,key=value)[0]
+
+def start(app):
+    if not ac.progress()["coach"]:return
+    k=app._ac_kind
+    app._ac_board=ac.fresh(k)
+    app._ac_answer=None;app._ac_selected=None;app._ac_pending=[];app._ac_notice=""
+    app._ac_rank=[];app._tr_notes=[]
+    app._tr_before=copy.deepcopy(profile(k))
+    app._tr_human=app._ac_board.turn
+    # Alternate which side the player controls across completed sessions.
+    if profile(k)["games"]%2:app._tr_human=flip(k,app._ac_board).turn
+    app._tr_finished=False;app._tr_ready=time.monotonic()+.35
+    app._tr_last=None;app.state="academy_training"
+    if app._ac_board.turn==app._tr_human:prepare(app)
+
+def prepare(app):
+    g=app._ac_board
+    app._ac_rank=[(m,0) for m in ac.legal(app._ac_kind,g)]
+    app._ac_selected=None;app._ac_pending=[];app._ac_notice=""
+
+def finish(app):
+    if app._tr_finished:return
+    g=app._ac_board;k=app._ac_kind;p=profile(k)
+    if p["moves"]>app._tr_before["moves"]:
+        p["games"]+=1
+        if g.winner:p["wins" if g.winner==app._tr_human else "losses"]+=1
+        elif g.draw:p["draws"]+=1
+        ac.A["write_save"]()
+    app._tr_finished=True;app.state="academy_report"
+
+def submit(app,m):
+    g=app._ac_board;k=app._ac_kind
+    if app.state!="academy_training" or g.winner or g.draw or g.turn!=app._tr_human:return
+    if m not in ac.legal(k,g):return
+    ranked=ac.rank(k,g,False,False,2)
+    notes=observe(k,g,m,ranked,profile(k))
+    app._tr_notes=[n for n in notes if n]
+    ac.play(k,g,m);app._tr_last=m
+    app._ac_selected=None;app._ac_pending=[];app._ac_rank=[];app._ac_notice=""
+    ac.A["write_save"]()
+    app._tr_ready=time.monotonic()+.4
+    if g.winner or g.draw:finish(app)
+
+def pass_turn(app):
+    g=app._ac_board
+    if app._ac_kind!="go" or g.turn!=app._tr_human or g.winner or g.draw:return
+    p=profile("go");p["moves"]+=1
+    if threat("go",flip("go",g)):
+        p["defenses"]+=1;p["last_defense"]="Has passat amb grups amenaçats; revisa les llibertats."
+    g.pass_move(g.turn)
+    app._ac_rank=[];app._ac_selected=None;app._ac_pending=[]
+    app._tr_last=None;app._tr_ready=time.monotonic()+.4
+    ac.A["write_save"]()
+    if g.winner or g.draw:finish(app)
+
+def update_training(app):
+    if app.state!="academy_training":return
+    g=app._ac_board;k=app._ac_kind
+    if g.winner or g.draw:finish(app);return
+    if g.turn==app._tr_human:return
+    if time.monotonic()<app._tr_ready:return
+    ranked=ac.rank(k,g,True,False,2)
+    m=adaptive_move(k,g,ranked,profile(k))
+    if m is None:
+        if k=="go":g.pass_move(g.turn);app._tr_last=None
+        else:finish(app);return
+    else:
+        ac.play(k,g,m);app._tr_last=m
+    if g.winner or g.draw:finish(app)
+    else:prepare(app)
+
+def wrapped(p,text,x,y,maxw=620,size=18,color=IVORY):
+    # Use the painter font metrics so advice does not silently shrink.
+    font=p.font(size,"sans")
+    rows=[];line=""
+    for word in text.split():
+        trial=(line+" "+word).strip()
+        if line and font.size(trial)[0]>maxw:rows.append(line);line=word
+        else:line=trial
+    if line:rows.append(line)
+    for i,line in enumerate(rows[:3]):p.text(line,x,y+i*(size+5),size,color,maxw=maxw)
+    return y+min(3,len(rows))*(size+5)
+
+def meter(p,label,rec,success,total,x,y):
+    val=percent(rec,success,total)
+    ac.panel(p,(x,y,318,86),SIDE,GOLD)
+    p.text(label,x+12,y+9,20,GOLD,"bold")
+    p.text("Sense dades" if val is None else str(val)+"%",x+305,y+9,22,IVORY,"bold",align="right")
+    p.rect((x+12,y+41,294,9),LINE)
+    if val is not None:p.rect((x+12,y+41,round(294*val/100),9),ac.GREEN)
+    p.text(str(rec[success])+" / "+str(rec[total])+" oportunitats",x+12,y+58,16,MUTED)
+
+def draw_report(app,p,mouse,session=False):
+    k=app._ac_kind;rec=profile(k);focus=weak(rec)
+    ac.base(p,"Informe de partida" if session else "Entrenador personal",LABELS[k]+" · Anàlisi de les teves decisions")
+    if session:
+        g=app._ac_board
+        result="Victòria" if g.winner==app._tr_human else "Derrota" if g.winner else "Taules" if g.draw else "Entrenament finalitzat"
+        p.text(result+" · "+str(rec["moves"]-app._tr_before["moves"])+" jugades analitzades",24,119,22,GOLD,"bold",maxw=652)
+    else:
+        for i,(game,r) in enumerate(zip(GAMES,TABS)):
+            ac.btn(p,r,{"chess":"Escacs","c4":"4 en ratlla","morris":"3 en ratlla","go":"Go","shogi":"Shogi"}[game],mouse,True,game==k)
+    p.text(str(rec["games"])+" partides · "+str(rec["moves"])+" jugades · "+str(rec["best"])+" òptimes",24,168,18,MUTED,maxw=652)
+    meter(p,"ATAC",rec,"attack_good","attacks",24,204)
+    meter(p,"DEFENSA",rec,"defense_good","defenses",358,204)
+    advice=ADVICE[k]
+    ac.panel(p,(24,307,652,155),SIDE,LINE)
+    p.text("COM MILLORAR L'ATAC",36,317,20,GOLD,"bold")
+    y=wrapped(p,advice[0][0]+" "+advice[0][1],36,347,624,18)
+    if rec["last_attack"]:wrapped(p,rec["last_attack"],36,max(y+6,398),624,16,MUTED)
+    ac.panel(p,(24,474,652,155),SIDE,LINE)
+    p.text("COM MILLORAR LA DEFENSA",36,484,20,GOLD,"bold")
+    y=wrapped(p,advice[1][0]+" "+advice[1][1],36,514,624,18)
+    if rec["last_defense"]:wrapped(p,rec["last_defense"],36,max(y+6,565),624,16,MUTED)
+    msg={"attack":"L'entrenador reforçarà la teva capacitat d'atac.","defense":"L'entrenador crearà més amenaces per entrenar la defensa.","balanced":"L'entrenador equilibrarà atac i defensa mentre aprèn."}[focus]
+    if session:
+        wrapped(p,msg,24,641,652,17,MUTED)
+        ac.btn(p,REPORT_BACK,"Torna a l'entrenador",mouse)
+        ac.btn(p,REPORT_PLAY,"Una altra partida",mouse,True,True)
+    else:
+        ac.btn(p,PLAY,"Juga contra l'entrenador",mouse,True,True)
+        ac.btn(p,BACK,"Acadèmia",mouse)
+        p.text({"attack":"Prioritat: atac","defense":"Prioritat: defensa","balanced":"Perfil en aprenentatge"}[focus],670,704,18,MUTED,align="right")
+
+def draw_training(app):
+    p=ac.painter();mouse=ac.A["mouse_pos"]()
+    if app.state!="academy_training":
+        draw_report(app,p,mouse,app.state=="academy_report");return
+    k=app._ac_kind;g=app._ac_board
+    human=g.turn==app._tr_human
+    ac.base(p,LABELS[k]+" · Entrenador","Partida d'entrenament · aprèn dels teus moviments")
+    ac.board(p,k,g,*ac.ROUND_BOARD)
+    ac.panel(p,(458,133,218,429),SIDE,GOLD)
+    # Display the player's actual color even during the opponent's turn.
+    color_board=g if human else flip(k,g)
+    name,color=ac.turn_info(k,color_board)
+    p.text("EL TEU COLOR",567,147,19,GOLD,"bold",align="center")
+    p.circle((567,207),22,color,GOLD,2)
+    p.text(name.upper(),567,239,28,IVORY,"bold",align="center",maxw=200)
+    p.text("El teu torn" if human else "Torn de l'entrenador",567,270,18,ac.GREEN if human else GOLD,"bold",align="center",maxw=200)
+    pending=getattr(app,"_ac_pending",[])
+    if human:
+        lines=("Tria la promoció","de la peça.") if pending else ac.instruction(app)
+        for i,line in enumerate(lines):p.text(line,467,300+i*25,19,IVORY,maxw=200)
+        if pending:
+            for m,r in ac.promotion_rows(app):
+                label=("Promociona" if m[2] else "No promocionis") if k=="shogi" else {2:"Cavall",3:"Alfil",4:"Torre",5:"Reina"}.get(m[2],str(m[2]))
+                ac.btn(p,r,label,mouse)
+        else:
+            hands=ac.hand_rows(app)
+            if hands:p.text("Peces a la mà",467,350,18,GOLD,"bold")
+            for source,r in hands:
+                ac.btn(p,r,ac.A["SH_NAMES"][-source]+" ×"+str(g.hands[g.side][-source]),mouse,True,source==app._ac_selected)
+            if app._ac_selected is not None:ac.mark_point(p,k,app._ac_selected,GOLD)
+            if app._ac_notice:p.text(app._ac_notice,467,350,16,ac.RED,maxw=200)
+    else:p.text("Analitza la posició...",467,307,18,MUTED,maxw=200)
+    m=app._tr_last
+    if m is not None:
+        dest=m if k in ("go","c4") else m[1]
+        ac.mark_point(p,k,dest,MUTED)
+    ac.panel(p,(24,571,652,112),SIDE,LINE)
+    p.text("OBSERVACIONS DE L'ENTRENADOR",36,582,19,GOLD,"bold")
+    p.text(str(g.move_count)+" jugades",664,582,17,MUTED,align="right")
+    if app._tr_notes:
+        for i,n in enumerate(app._tr_notes[:2]):p.text(n,36,614+i*26,18,IVORY,maxw=624)
+    else:
+        p.text("Juga amb normalitat. Analitzaré les teves decisions.",36,614,20,IVORY,maxw=624)
+        p.text("La partida no modifica els punts ni les classificacions.",36,643,17,MUTED,maxw=624)
+    ac.btn(p,BACK,"Acaba i analitza",mouse)
+    if k=="go":ac.btn(p,PASS,"Passa",mouse,human and not pending)
+    ac.btn(p,FINISH,"Veure informe",mouse,True,True)
+
+def process_training(app,events):
+    pg=ac.A["pygame"]
+    for e in events:
+        if e.type==pg.QUIT:app.running=False;return
+        if e.type==pg.KEYDOWN and e.key in (pg.K_ESCAPE,pg.K_m):
+            if app.state=="academy_training":finish(app)
+            elif app.state=="academy_report":app.state="academy_coach"
+            else:app.state="academy"
+            return
+        if e.type!=pg.MOUSEBUTTONDOWN or e.button!=1:continue
+        pos=e.pos
+        if app.state=="academy_coach":
+            if contains(BACK,pos):app.state="academy";return
+            for k,r in zip(GAMES,TABS):
+                if contains(r,pos):app._ac_kind=k;return
+            if contains(PLAY,pos):start(app);return
+        elif app.state=="academy_report":
+            if contains(REPORT_BACK,pos):app.state="academy_coach";return
+            if contains(REPORT_PLAY,pos):start(app);return
+        elif app.state=="academy_training":
+            if contains(BACK,pos) or contains(FINISH,pos):finish(app);return
+            if app._ac_board.turn!=app._tr_human:continue
+            if contains(PASS,pos) and app._ac_kind=="go" and not app._ac_pending:pass_turn(app);return
+            if app._ac_pending:
+                for m,r in ac.promotion_rows(app):
+                    if contains(r,pos):submit(app,m);return
+                continue
+            for source,r in ac.hand_rows(app):
+                if contains(r,pos):ac.select_source(app,source);return
+            ac.choose_point(app,ac.board_hit(app._ac_kind,pos),submit);return

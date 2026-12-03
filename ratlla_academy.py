@@ -15,10 +15,26 @@ GREEN=(133,195,160)
 RED=(214,135,118)
 A=None
 
+TRAIN_FIELDS=("games","wins","losses","draws","moves","best","attacks","attack_good","defenses","defense_good","aggressive")
+def normalize_training(raw):
+    raw=raw if isinstance(raw,dict) else {}
+    result={}
+    for k in GAMES:
+        old=raw.get(k,{})
+        if not isinstance(old,dict):old={}
+        p={f:max(0,min(10000000,old.get(f,0))) if type(old.get(f,0)) is int else 0 for f in TRAIN_FIELDS}
+        for success,total in (("best","moves"),("aggressive","moves"),("attack_good","attacks"),("defense_good","defenses")):
+            p[success]=min(p[success],p[total])
+        for f in ("last_attack","last_defense"):
+            v=old.get(f,"")
+            p[f]=v[:180] if isinstance(v,str) else ""
+        result[k]=p
+    return result
+
 def normalize(raw,points=0):
     raw=raw if isinstance(raw,dict) else {}
     result={"unlocked":bool(raw.get("unlocked") is True or points>=UNLOCK or raw.get("coach") is True),
-            "coach":raw.get("coach") is True,"sessions":{}}
+            "coach":raw.get("coach") is True,"sessions":{},"training":normalize_training(raw.get("training"))}
     sessions=raw.get("sessions",{})
     if isinstance(sessions,dict):
         for k in GAMES:
@@ -35,6 +51,7 @@ def progress():
     if not p["unlocked"] and save["points"]>=UNLOCK:
         p["unlocked"]=True
         A["write_save"]()
+    if "training" not in p:p["training"]=normalize_training({})
     return p
 
 def buy(save):
@@ -450,23 +467,24 @@ def select_source(app,source):
         app._ac_selected=source;app._ac_notice=""
     else:app._ac_notice="Peça no disponible."
 
-def choose_point(app,i):
+def choose_point(app,i,submit=None):
+    submit=submit or answer
     if i is None or app._ac_answer is not None or getattr(app,"_ac_pending",[]):return
     k=app._ac_kind;g=app._ac_board
     moves=[m for m,_ in app._ac_rank]
     if k in ("go","c4"):
-        if i in moves:answer(app,i)
+        if i in moves:submit(app,i)
         else:app._ac_notice="Jugada no vàlida."
         return
     if k=="morris" and g.unplaced[g.turn]>0:
         m=(None,i)
-        if m in moves:answer(app,m)
+        if m in moves:submit(app,m)
         else:app._ac_notice="Punt ocupat."
         return
     src=getattr(app,"_ac_selected",None)
     if src is not None:
         candidates=[m for m in moves if m[0]==src and m[1]==i]
-        if len(candidates)==1:answer(app,candidates[0]);return
+        if len(candidates)==1:submit(app,candidates[0]);return
         if candidates:app._ac_pending=candidates;app._ac_notice="";return
     if src==i:app._ac_selected=None;app._ac_notice="";return
     if any(m[0]==i for m in moves):select_source(app,i)
@@ -561,7 +579,7 @@ def draw_academy(app):
         p.text(DIFF_DESC[difficulty] if pr["unlocked"] else "Desbloqueja l'acadèmia amb 1.000 punts.",24,623,17,MUTED,maxw=652)
         btn(p,START,"Comença l'entrenament",mouse,pr["unlocked"],True)
         btn(p,BACK,"Biblioteca",mouse)
-        btn(p,BUY,"Entrenador adquirit" if pr["coach"] else "Entrenador · 5.000 pts",mouse,not pr["coach"] and pts>=PRICE,True)
+        btn(p,BUY,"Entrenador personal" if pr["coach"] else "Entrenador · 5.000 pts",mouse,pr["coach"] or pts>=PRICE,True)
     else:
         k=app._ac_kind;g=app._ac_board
         base(p,LABELS[k]+" · "+str(app._ac_index)+"/5",DIFF_LABELS[getattr(app,"_ac_difficulty","medium")]+" · Troba la millor jugada sobre el tauler.")
@@ -648,9 +666,11 @@ def process_academy(app,events):
             app.state="academy" if app.state=="academy_round" else "main";return
         if app.state=="academy":
             if contains(BUY,pos):
-                if buy(A["SAVE"]):
-                    A["write_save"]();app._ac_message="Entrenador desbloquejat per als cinc jocs."
-                else:app._ac_message="Ja el tens o encara et falten punts."
+                if progress()["coach"] or buy(A["SAVE"]):
+                    A["write_save"]()
+                    app._ac_kind=getattr(app,"_ac_kind","chess")
+                    app.state="academy_coach"
+                else:app._ac_message="Encara et falten punts."
                 return
             if not progress()["unlocked"]:continue
             for k,r in zip(GAMES,game_rows()):
@@ -729,12 +749,15 @@ def open_coach(app):
     app.assisted=True;app.hinted=True
 
 def install(namespace):
+    from ratlla_training import draw_training, process_training, update_training
     global A
     A=namespace
     App=A["App"];pg=A["pygame"]
     old_process,old_draw,old_update,old_bot=App.process,App.draw,App.update,App.bot_step
     def process(app,events):
         from ratlla_home import contains
+        if app.state in ("academy_coach","academy_training","academy_report"):
+            return process_training(app,events)
         if app.state in ("academy","academy_round"):
             app._ac_coach_open=False
             return process_academy(app,events)
@@ -756,6 +779,8 @@ def install(namespace):
                     open_coach(app);return
         return old_process(app,events)
     def draw(app):
+        if app.state in ("academy_coach","academy_training","academy_report"):
+            A["select_screen"](False);draw_training(app);return
         if app.state in ("academy","academy_round"):
             A["select_screen"](False);draw_academy(app);return
         old_draw(app)
@@ -764,9 +789,12 @@ def install(namespace):
             else:btn(painter(),COACH,"Entrenador",A["mouse_pos"](),True,True)
     def update(app):
         progress()
+        if app.state in ("academy_coach","academy_training","academy_report"):
+            return update_training(app)
         if app.state in ("academy","academy_round") or (app.state=="play" and getattr(app,"_ac_coach_open",False)):return
         return old_update(app)
     def bot(app):
+        if app.state in ("academy_coach","academy_training","academy_report"):return
         if getattr(app,"_ac_coach_open",False):return
         return old_bot(app)
     App.process=process;App.draw=draw;App.update=update;App.bot_step=bot
