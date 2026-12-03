@@ -33,11 +33,22 @@ def install(N):
     # turn. Iterative deepening keeps a fully searched result on timeout.
     def c4_moves(mask):
         return [(c,(mask+(1<<(c*H)))&COLS[c]) for c in ORDER if not mask&(1<<(c*H+ROWS-1))]
+    board_mask=sum(((1<<ROWS)-1)<<(c*H) for c in ORDER)
+    def winning_cells(p,mask):
+        spots=(p<<1)&(p<<2)&(p<<3)
+        for d in (H,H-1,H+1):
+            pairs=(p<<d)&(p<<(2*d))
+            spots|=(pairs&(p<<(3*d)))|(pairs&(p>>d))
+            pairs=(p>>d)&(p>>(2*d))
+            spots|=(pairs&(p<<d))|(pairs&(p>>(3*d)))
+        return spots&board_mask&~mask
     def c4_safe(me,opp,mask,moves):
-        safe=[]
-        for c,b in moves:
-            if not any(has4(opp|r) for _,r in c4_moves(mask|b)):safe.append((c,b))
-        return safe
+        wins=winning_cells(opp,mask)
+        forced=[(c,b) for c,b in moves if wins&b]
+        if len(forced)>1:return []
+        candidates=forced or moves
+        # A move immediately below a winning square lets the opponent land there.
+        return [(c,b) for c,b in candidates if not ((wins>>1)&b)]
     def c4_nega(self,me,opp,mask,depth,alpha,beta,ply):
         self.nodes+=1
         if self.nodes&63==0 and time.time()>self.deadline:raise Timeout
@@ -57,7 +68,7 @@ def install(N):
             if alpha>=beta:return val
         best=-INF
         if len(safe)>1:
-            safe.sort(key=lambda cb:(-sum(has4(me|cb[1]|r) for _,r in c4_moves(mask|cb[1])),ORDER.index(cb[0])))
+            safe.sort(key=lambda cb:(-winning_cells(me|cb[1],mask|cb[1]).bit_count(),ORDER.index(cb[0])))
         for c,b in safe:
             v=-c4_nega(self,opp,me|b,mask|b,depth-1,-beta,-alpha,ply+1)
             best=max(best,v);alpha=max(alpha,v)
