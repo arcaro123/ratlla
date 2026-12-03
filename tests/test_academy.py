@@ -98,3 +98,45 @@ for k in a.GAMES:
     a.retry_question(app)
     assert app._ac_answer is None and app._ac_index==5
 print("Academy unlock, purchase, legal rankings, unchanged boards and all five renderers passed.")
+
+# Coach matches are separate from regular games and persist per-game learning.
+import ratlla_training as trainer
+raw=a.normalize({"coach":True,"training":{"chess":{"moves":4,"best":2,"attacks":3,"attack_good":1,"last_attack":"test"}}},0)
+assert raw["training"]["chess"]["moves"]==4
+assert raw["training"]["go"]["moves"]==0
+assert trainer.weak(raw["training"]["chess"])=="attack"
+saved=main.SAVE.get("academy")
+main.SAVE["academy"]=a.normalize({"coach":True},0)
+old_write=a.A["write_save"]
+a.A["write_save"]=lambda:None
+try:
+    for k in a.GAMES:
+        app=main.App();app.state="academy_coach";app._ac_kind=k
+        main.select_screen(False)
+        trainer.draw_training(app)
+        trainer.start(app)
+        assert app.state=="academy_training"
+        trainer.draw_training(app)
+        before=copy.deepcopy(app._ac_board.snapshot())
+        moves=a.legal(k,app._ac_board)
+        assert moves
+        trainer.submit(app,moves[0])
+        assert trainer.profile(k)["moves"]==1,k
+        assert app._ac_board.snapshot()!=before,k
+        if app.state=="academy_training":
+            app._tr_ready=0
+            trainer.update_training(app)
+        trainer.draw_training(app)
+        trainer.finish(app)
+        assert app.state=="academy_report"
+        assert trainer.profile(k)["games"]==1,k
+        trainer.finish(app)
+        assert trainer.profile(k)["games"]==1,k
+        trainer.draw_training(app)
+        restored=a.normalize(main.SAVE["academy"],0)
+        assert restored["training"][k]["moves"]==1,k
+finally:
+    a.A["write_save"]=old_write
+    if saved is None:main.SAVE.pop("academy",None)
+    else:main.SAVE["academy"]=saved
+print("Adaptive coach matches, reports and persistent profiles passed.")

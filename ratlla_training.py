@@ -85,14 +85,17 @@ def threat(k,g):
                 point=next(iter(libs))
                 if g.is_legal(point):danger=max(danger,min(12,2*len(group)))
         return danger
-    moves=ac.legal(k,g)
-    return max((tactical_gain(k,g,m) for m in moves),default=0)
+    # Use pseudo-legal capture opportunities for threat detection; a flipped
+    # position is only a counterfactual, not a legal game state.
+    moves=g.gen() if k=="chess" else g.pseudo()
+    king=6 if k=="chess" else 8
+    return max((tactical_gain(k,g,m) for m in moves if abs(g.board[m[1]])!=king),default=0)
 
 def features(k,g,m,own_before=None):
     if own_before is None:own_before=threat(k,g)
     gain=tactical_gain(k,g,m)
     h=copy.deepcopy(g);ac.play(k,h,m)
-    if h.winner:return (12,0)
+    if h.winner:return (12,0) if h.winner==g.turn else (gain,12)
     if h.draw:return (gain,0)
     own_after=threat(k,flip(k,h))
     return (min(12,gain+max(0,own_after-own_before)),threat(k,h))
@@ -101,6 +104,7 @@ def observe(k,g,m,ranked,p):
     """Compare actual play to a local engine suggestion, not an absolute rating."""
     if not ranked:return "", ""
     scores=dict(ranked);best,top=ranked[0]
+    if m not in scores:return "", ""
     own=threat(k,g);enemy=threat(k,flip(k,g))
     attack,risk=features(k,g,m,own)
     target_attack,target_risk=features(k,g,best,own) if m!=best else (attack,risk)
@@ -213,7 +217,7 @@ def update_training(app):
 
 def wrapped(p,text,x,y,maxw=620,size=18,color=IVORY):
     # Use the painter font metrics so advice does not silently shrink.
-    font=p.font(size,"sans")
+    font=p.pg.font.SysFont("inter,arial,liberationsans,dejavusans",size)
     rows=[];line=""
     for word in text.split():
         trial=(line+" "+word).strip()
@@ -274,8 +278,9 @@ def draw_training(app):
     ac.board(p,k,g,*ac.ROUND_BOARD)
     ac.panel(p,(458,133,218,429),SIDE,GOLD)
     # Display the player's actual color even during the opponent's turn.
-    color_board=g if human else flip(k,g)
-    name,color=ac.turn_info(k,color_board)
+    if k=="c4":name,color=("Vermelles",(195,94,71)) if app._tr_human==1 else ("Daurades",GOLD)
+    elif app._tr_human=="W":name,color="Blanques",IVORY
+    else:name,color="Negres",(51,85,96) if k=="morris" else (25,32,36) if k=="go" else (41,52,55)
     p.text("EL TEU COLOR",567,147,19,GOLD,"bold",align="center")
     p.circle((567,207),22,color,GOLD,2)
     p.text(name.upper(),567,239,28,IVORY,"bold",align="center",maxw=200)
