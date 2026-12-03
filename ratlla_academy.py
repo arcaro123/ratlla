@@ -384,6 +384,10 @@ def board(p,k,g,x=32,y=145,size=322):
         if c==0:p.text(str(n-r),xx+2,yy+1,10,SIDE,"bold")
 
 BACK=(24,695,235,42)
+ROUND_BACK=(24,695,145,42)
+RETRY=(177,695,203,42)
+SOLVE=(388,695,112,42)
+ROUND_NEXT=(508,695,168,42)
 BUY=(385,695,291,38)
 MODES=((24,502,318,43),(358,502,318,43))
 LEVEL_ROWS=tuple((24+i*165,575,157,45) for i in range(4))
@@ -486,11 +490,20 @@ def start_round(app):
 def next_question(app):
     app._ac_index+=1
     app._ac_board,app._ac_rank=exercise(app._ac_kind,app._ac_mode,app._ac_seed+app._ac_index,getattr(app,"_ac_difficulty","medium"),app._ac_index)
-    app._ac_answer=None;app._ac_done=False
-    app._ac_selected=None;app._ac_pending=[];app._ac_notice=""
-    app._ac_played_board=None
+    app._ac_done=False
+    app._ac_attempts=0;app._ac_revealed=False
+    reset_attempt(app)
 
-def answer(app,m):
+def reset_attempt(app):
+    app._ac_answer=None
+    app._ac_selected=None;app._ac_pending=[];app._ac_notice=""
+    app._ac_played_board=None;app._ac_showing_solution=False
+
+def retry_question(app):
+    if app._ac_answer is not None and not app._ac_done:
+        reset_attempt(app)
+
+def answer(app,m,solution=False):
     if app._ac_answer is not None or m not in dict(app._ac_rank):return
     top=app._ac_rank[0][1]
     value=dict(app._ac_rank)[m]
@@ -499,13 +512,28 @@ def answer(app,m):
     app._ac_played_board=played
     app._ac_pending=[];app._ac_selected=None;app._ac_notice=""
     good=abs(value-top)<1e-6
+    attempts=getattr(app,"_ac_attempts",0)
+    if solution:app._ac_revealed=True
+    app._ac_showing_solution=solution
+    # The record reflects independent first attempts, not repeated answers.
+    if not attempts and not solution and not getattr(app,"_ac_revealed",False):
+        app._ac_score+=int(good)
+    app._ac_attempts=attempts+1
     app._ac_answer=(m,good)
-    app._ac_score+=int(good)
-    if app._ac_index==5:
-        key=app._ac_kind+":"+app._ac_mode
-        rec=progress()["sessions"].setdefault(key,{"runs":0,"best":0})
-        rec["runs"]+=1;rec["best"]=max(rec["best"],app._ac_score)
-        app._ac_done=True;A["write_save"]()
+
+def solve_question(app):
+    if not app._ac_rank or app._ac_done:return
+    if getattr(app,"_ac_showing_solution",False):return
+    if app._ac_answer is not None and app._ac_answer[1]:return
+    reset_attempt(app)
+    answer(app,app._ac_rank[0][0],solution=True)
+
+def finish_round(app):
+    if app._ac_done or app._ac_index!=5 or app._ac_answer is None:return
+    key=app._ac_kind+":"+app._ac_mode
+    rec=progress()["sessions"].setdefault(key,{"runs":0,"best":0})
+    rec["runs"]+=1;rec["best"]=max(rec["best"],app._ac_score)
+    app._ac_done=True;A["write_save"]()
 
 def draw_academy(app):
     p=painter();mouse=A["mouse_pos"]();pr=progress();pts=A["SAVE"]["points"]
@@ -578,22 +606,35 @@ def draw_academy(app):
                                 p.circle(board_point(k,m[1]),5,GOLD)
         else:
             m,good=app._ac_answer
-            p.text("JUGADA FETA",467,290,20,GOLD,"bold",maxw=200)
-            p.text("Correcta" if good else "Incorrecta",467,323,25,GREEN if good else RED,"bold",maxw=200)
-            mark_point(p,k,m if k in ("go","c4") else m[1],GREEN if good else RED)
+            solution=getattr(app,"_ac_showing_solution",False)
+            p.text("SOLUCIÓ" if solution else "JUGADA FETA",467,290,20,GOLD,"bold",maxw=200)
+            p.text("Millor jugada" if solution else "Correcta" if good else "Incorrecta",467,323,25,GOLD if solution else GREEN if good else RED,"bold",maxw=200)
+            color=GOLD if solution else GREEN if good else RED
+            if solution and k not in ("go","c4") and m[0] is not None and m[0]>=0:
+                mark_point(p,k,m[0],color)
+                p.line(board_point(k,m[0]),board_point(k,m[1]),color,3)
+            mark_point(p,k,m if k in ("go","c4") else m[1],color)
         panel(p,(24,571,652,112),SIDE)
         if answered:
             m,good=app._ac_answer
             best,sc=app._ac_rank[0]
-            p.text("Molt bé!" if good else "Revisa la jugada",36,577,24,GREEN if good else RED,"bold")
+            solution=getattr(app,"_ac_showing_solution",False)
+            p.text("Solució del motor" if solution else "Molt bé!" if good else "No és la millor jugada",36,577,24,GOLD if solution else GREEN if good else RED,"bold")
             p.text(str(app._ac_score)+"/"+str(app._ac_index),661,580,22,IVORY,"bold",align="right")
-            p.text("Millor jugada: "+notation(k,best),36,612,20,GOLD,"bold",maxw=624)
-            p.text(reason(k,g,best,sc),36,647,18,IVORY,maxw=624)
+            if good or solution:
+                p.text("Millor jugada: "+notation(k,best),36,612,20,GOLD,"bold",maxw=624)
+                p.text(reason(k,g,best,sc),36,647,18,IVORY,maxw=624)
+            else:
+                p.text("Torna-ho a intentar o prem Resol per veure la solució.",36,612,20,IVORY,maxw=624)
+                p.text("Pots repetir la mateixa posició tantes vegades com vulguis.",36,647,18,MUTED,maxw=624)
         else:
             p.text("Fes la jugada directament al tauler.",36,585,24,IVORY,"bold",maxw=624)
-            p.text("Cada repte augmenta de dificultat.",36,627,19,MUTED,maxw=624)
-        btn(p,BACK,"Torna a l'acadèmia",mouse)
-        btn(p,BUY,"Acabar" if app._ac_done else "Següent",mouse,answered,True)
+            attempts=getattr(app,"_ac_attempts",0)
+            p.text("Intent "+str(attempts+1)+" · només compta el primer intent." if attempts else "Cada repte augmenta de dificultat.",36,627,19,MUTED,maxw=624)
+        btn(p,ROUND_BACK,"Acadèmia",mouse)
+        btn(p,RETRY,"Torna-ho a intentar",mouse,answered)
+        btn(p,SOLVE,"Resol",mouse,not answered or not app._ac_answer[1])
+        btn(p,ROUND_NEXT,"Acabar" if app._ac_index==5 else "Següent",mouse,answered,True)
 
 def process_academy(app,events):
     pg=A["pygame"];from ratlla_home import contains
@@ -603,7 +644,7 @@ def process_academy(app,events):
             app.state="academy" if app.state=="academy_round" else "main";return
         if e.type!=pg.MOUSEBUTTONDOWN or e.button!=1:continue
         pos=e.pos
-        if contains(BACK,pos):
+        if contains(ROUND_BACK if app.state=="academy_round" else BACK,pos):
             app.state="academy" if app.state=="academy_round" else "main";return
         if app.state=="academy":
             if contains(BUY,pos):
@@ -623,8 +664,13 @@ def process_academy(app,events):
                 app._ac_mode=getattr(app,"_ac_mode","best")
                 app._ac_difficulty=getattr(app,"_ac_difficulty","medium")
                 start_round(app);app.state="academy_round";return
-        elif contains(BUY,pos) and app._ac_answer:
-            if app._ac_done:app.state="academy"
+        elif contains(RETRY,pos):
+            retry_question(app);return
+        elif contains(SOLVE,pos):
+            solve_question(app);return
+        elif contains(ROUND_NEXT,pos) and app._ac_answer:
+            if app._ac_index==5:
+                finish_round(app);app.state="academy"
             else:next_question(app)
             return
         elif app._ac_answer is None:

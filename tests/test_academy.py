@@ -65,4 +65,36 @@ for k in a.GAMES:
     a.answer(app,move)
     assert app._ac_score==1
     a.draw_academy(app)
+    # Retry restores exactly the original board, not a new random exercise.
+    a.retry_question(app)
+    assert app._ac_answer is None and app._ac_played_board is None
+    assert app._ac_board.snapshot()==before and app._ac_index==1
+    a.answer(app,move)
+    assert app._ac_score==1, "retry cannot duplicate the first-attempt score"
+    # A revealed answer never earns a point, including after a retry.
+    app._ac_score=0;app._ac_attempts=0;app._ac_revealed=False
+    a.reset_attempt(app)
+    a.solve_question(app)
+    assert app._ac_showing_solution and app._ac_answer==(move,True)
+    assert app._ac_score==0 and app._ac_played_board.snapshot()!=before
+    a.draw_academy(app)
+    a.retry_question(app)
+    a.answer(app,move)
+    assert app._ac_score==0 and app._ac_board.snapshot()==before
+    wrong=next((m for m,v in r if v<r[0][1]-1e-6),None)
+    if wrong is not None:
+        app._ac_attempts=0;app._ac_revealed=False
+        a.reset_attempt(app)
+        a.answer(app,wrong)
+        assert not app._ac_answer[1] and app._ac_score==0
+        a.draw_academy(app)
+        a.solve_question(app)
+        assert app._ac_showing_solution and app._ac_score==0
+    # The final exercise remains repeatable until the user presses Acabar.
+    app._ac_index=5;app._ac_done=False
+    a.retry_question(app)
+    a.answer(app,move)
+    assert not app._ac_done
+    a.retry_question(app)
+    assert app._ac_answer is None and app._ac_index==5
 print("Academy unlock, purchase, legal rankings, unchanged boards and all five renderers passed.")
