@@ -156,3 +156,23 @@ g.turn=2
 ranked=[(3,10),(4,0)]
 L=trainer.lesson("c4",g,4,ranked)
 assert L["title"]=="Error de defensa" and "Columna 4" in L["detail"],L
+
+# Difficulty opponents always take immediate wins or block one-move losses.
+for level in main.LEVELS:
+    for k in ("morris","c4","chess","go","shogi"):
+        params=main.BOT_PARAMS[k][level]
+        assert params["blunder"]==0,(k,level)
+        bot=main.make_bot(k,params)
+        g=a.fresh(k)
+        before=copy.deepcopy(g.snapshot())
+        move=bot.choose(g,g.turn)
+        assert move in a.legal(k,g) or (k=="go" and move is None),(k,level,move)
+        assert before==g.snapshot(),(k,level)
+    g=a.fresh("c4")
+    for m in (0,6,1,6,2):a.play("c4",g,m)
+    bot=main.make_bot("c4",main.BOT_PARAMS["c4"][level])
+    assert bot.choose(g,g.turn)==3,level
+    g=a.fresh("c4")
+    for m in (0,6,1,6,2,5):a.play("c4",g,m)
+    assert bot.choose(g,g.turn)==3,level
+print("All difficulty configurations and tactical defenses passed.")

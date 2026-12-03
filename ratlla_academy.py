@@ -750,8 +750,10 @@ def open_coach(app):
 
 def install(namespace):
     from ratlla_training import draw_training, process_training, update_training
+    from ratlla_bots import install as install_bots
     global A
     A=namespace
+    install_bots(namespace)
     App=A["App"];pg=A["pygame"]
     old_process,old_draw,old_update,old_bot=App.process,App.draw,App.update,App.bot_step
     def process(app,events):
