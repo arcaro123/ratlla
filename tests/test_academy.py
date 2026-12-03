@@ -14,9 +14,13 @@ assert a.normalize(s["academy"],0)["unlocked"]
 assert tuple(a.DIFF_LABELS)==a.DIFFICULTIES
 assert [a.DIFF_LABELS[d] for d in a.DIFFICULTIES]==["Fàcil","Mitjà","Difícil","Impossible"]
 for k in a.GAMES:
+    profiles=[a.challenge_profile(k,d,stage) for d in a.DIFFICULTIES for stage in range(1,6)]
+    assert [p["step"] for p in profiles]==list(range(20))
+    assert all(x["lo"]<=y["lo"] and x["hi"]<=y["hi"] for x,y in zip(profiles,profiles[1:])),k
+    assert profiles[0]["assist"] and not profiles[4]["assist"] and profiles[-1]["expert"],k
     g,r=a.exercise(k,"best",1248,"medium")
     for difficulty in ("easy","hard","impossible"):
-        candidate,ranking=a.exercise(k,"tactics",1248,difficulty)
+        candidate,ranking=a.exercise(k,"tactics",1248,difficulty,5)
         assert ranking and all(m in a.legal(k,candidate) for m,_ in ranking), (k,difficulty)
     assert a.turn_info(k,g)[0] in ("Blanques","Negres","Vermelles","Daurades")
     before=copy.deepcopy(g.snapshot())

@@ -10,7 +10,7 @@ GAMES=("chess","c4","morris","go","shogi")
 LABELS={"chess":"Escacs","c4":"4 en ratlla","morris":"Tres en ratlla","go":"Go","shogi":"Shogi"}
 DIFFICULTIES=("easy","medium","hard","impossible")
 DIFF_LABELS={"easy":"Fàcil","medium":"Mitjà","hard":"Difícil","impossible":"Impossible"}
-DIFF_DESC={"easy":"Posicions senzilles i ajuda de moviments.","medium":"Posicions variades, sense pistes.","hard":"Posicions avançades i anàlisi més profunda.","impossible":"Posicions complexes i màxima anàlisi local."}
+DIFF_DESC={"easy":"Victòries o captures clares; ajuda inicial.","medium":"Defensa, contraatac i combinacions sense pistes.","hard":"Diverses amenaces i jugades menys evidents.","impossible":"Alternatives molt semblants i anàlisi més profunda."}
 GREEN=(133,195,160)
 RED=(214,135,118)
 A=None
@@ -73,11 +73,12 @@ def play(k,g,m):
         if s is not None:g.handle_click(A["POINTS_CONFIG"][s],g.turn)
         g.handle_click(A["POINTS_CONFIG"][d],g.turn)
 
-def rank(k,g,strong=False,expert=False):
+def rank(k,g,strong=False,expert=False,stage=1):
     """Rank legal moves at a completed search depth; no live game mutation."""
     moves=legal(k,g)
     if not moves:return []
-    deadline=time.monotonic()+(1.15 if expert else .65 if strong else .19)
+    stage=max(1,min(5,stage))
+    deadline=time.monotonic()+((1.05+.19*stage) if expert else (.45+.12*stage) if strong else (.11+.035*stage))
     if k=="chess":
         bot=A["ChessBot"](think=.65,max_depth=4,blunder=0)
         base=g.clone()
@@ -158,8 +159,26 @@ def rank(k,g,strong=False,expert=False):
                     res=A["go_play"](nb,n,3-color)
                     if res:risk=max(risk,res[1])
                 value-=risk*13
+            if depth>=2:
+                # Local counterplay: test replies that attack weak groups or
+                # challenge the newly placed stone. Do not mutate the real board.
+                local=set(nbs)|replies
+                for n,v in enumerate(nb):
+                    if v==color:
+                        own,lib=A["go_group"](nb,n)
+                        if len(lib)<=2:local.update(lib)
+                danger=0
+                for n in local:
+                    if nb[n]:continue
+                    res=A["go_play"](nb,n,3-color)
+                    if res:
+                        rb,captured=res
+                        _,r_libs=A["go_group"](rb,n)
+                        if len(r_libs)>1:
+                            danger=max(danger,10*captured+min(4,len(r_libs)))
+                value-=danger*.65
             return value
-        depths=range(1,2)
+        depths=range(1,3 if strong or expert else 2)
     result=sorted([(m,score(m,0)) for m in moves],key=lambda item:-item[1])
     for depth in depths:
         trial=[]
@@ -214,48 +233,99 @@ def tactical_value(k,g,m,score):
     if m[2]:return 1
     return 0
 
-def exercise(k,mode,seed,difficulty="medium"):
+# Each of the 20 steps has a progressively later target position.
+# Bounds overlap slightly to avoid predictable boards, but their centers increase.
+PLY_RANGES={
+    "morris":(3,29), "c4":(4,31), "chess":(5,48),
+    "go":(5,58), "shogi":(5,46),
+}
+SCORE_SCALE={"morris":90,"c4":120,"chess":100,"go":12,"shogi":100}
+
+def challenge_profile(k,difficulty="medium",stage=1):
+    level=DIFFICULTIES.index(difficulty) if difficulty in DIFFICULTIES else 1
+    stage=max(1,min(5,int(stage)))
+    step=level*5+stage-1
+    first,last=PLY_RANGES[k]
+    center=round(first+(last-first)*step/19)
+    spread=2+level
+    return {"level":level,"stage":stage,"step":step,
+            "lo":max(2,center-spread),"hi":center+spread,
+            "strong":level>=2 or (level==1 and stage>=4),
+            "expert":level==3,
+            "assist":level==0 and stage<=3}
+
+def position_quality(k,g,ranked,profile,mode):
+    m,score=ranked[0]
+    level,stage=profile["level"],profile["stage"]
+    tactical=tactical_value(k,g,m,score)
+    scale=SCORE_SCALE[k]
+    gap=max(0,score-ranked[1][1])/scale
+    ties=sum(abs(v-score)<1e-6 for _,v in ranked)
+    near=sum(0<=score-v<=scale*.75 for _,v in ranked)
+    alternatives=min(5,near)
+    # For easy favor immediately recognizable tactics and a clear best move.
+    # Later challenges favor several plausible moves, not an instant win,
+    # and penalize positions where most possible moves are equally correct.
+    instant=(k in ("morris","c4") and tactical==3) or (k in ("chess","shogi") and score>=9000)
+    if level==0:
+        q=(5-.45*(stage-1))*tactical+min(5,gap)*(1-.13*(stage-1))
+        if stage>=4:q+=alternatives*.8
+    elif level==1:
+        q=alternatives*.85+min(4,len(ranked)/8)+min(2,tactical)*(1-.18*(stage-1))
+        if instant:q-=3+stage
+    else:
+        q=alternatives*(1.15+.12*stage)+min(6,len(ranked)/8)-min(6,gap)*1.3
+        q-=tactical*(1.1+.2*level)
+        if instant:q-=12+stage
+        if mode=="tactics" and tactical==1:q+=1
+        if level==3 and ties==1:q+=2
+    q-=max(0,ties-1)*(.35+.2*level)
+    return q
+
+def exercise(k,mode,seed,difficulty="medium",stage=1):
     rng=random.Random(seed)
-    difficulty=difficulty if difficulty in DIFFICULTIES else "medium"
-    # Advance each ruleset at its own pace. The hard levels include later positions.
-    spans={
-        "morris":((3,8),(8,16),(13,23),(17,31)),
-        "c4":((4,10),(8,17),(14,24),(20,32)),
-        "chess":((4,10),(8,20),(18,34),(28,50)),
-        "go":((5,12),(12,23),(23,40),(35,57)),
-        "shogi":((4,10),(8,20),(18,32),(25,45)),
-    }
-    level=DIFFICULTIES.index(difficulty)
-    lo,hi=spans[k][level]
-    if mode=="tactics":lo=max(2,lo-2)
+    profile=challenge_profile(k,difficulty,stage)
+    level=profile["level"];stage=profile["stage"]
     candidates=[]
-    for _ in range(10):
-        g=fresh(k)
-        for i in range(rng.randint(lo,hi)):
+    # Preserve playable positions encountered en route so games with early
+    # victories do not fall back to the initial empty board.
+    fallback=[]
+    for _ in range(12):
+        g=fresh(k);target=rng.randint(profile["lo"],profile["hi"])
+        for i in range(target):
             moves=legal(k,g)
             if not moves:break
+            # At advanced levels avoid ending during generation when possible.
+            if k in ("morris","c4") and level>=2:
+                if k=="morris":
+                    bot=morris_bot(g);role=1 if g.turn=="W" else 2
+                    safe=[]
+                    for m in moves:
+                        win=bot.apply(role,m);bot.undo(role,m)
+                        if not win:safe.append(m)
+                else:
+                    safe=[]
+                    for m in moves:
+                        h=copy.deepcopy(g);h.drop(m,g.turn)
+                        if not h.winner:safe.append(m)
+                if safe:moves=safe
+            if len(moves)>=3 and i>=max(2,profile["lo"]-4):
+                if not fallback or i>fallback[0][0]:
+                    fallback=[(i,copy.deepcopy(g))]
             play(k,g,rng.choice(moves))
         if g.winner or g.draw:continue
-        ranked=rank(k,g,False)
+        ranked=rank(k,g,False,False,stage)
         if len(ranked)<3:continue
-        m,score=ranked[0]
-        tactical=tactical_value(k,g,m,score)
-        gap=score-ranked[1][1]
-        if level==0:
-            quality=4*tactical+min(3,max(0,gap))
-        elif level==1:
-            quality=(2*tactical if mode=="tactics" else 0)-max(0,tactical-2)
-        else:
-            quality=(2 if mode=="tactics" and tactical==1 else 0)-3*tactical+min(4,len(ranked)/12)
-            if level==3:quality+=2 if gap>0 else -2
+        quality=position_quality(k,g,ranked,profile,mode)
         candidates.append((quality,g,ranked))
-        if len(candidates)>=(3 if level==1 else 4):break
+        if len(candidates)>=(3 if level<2 else 4):break
     if not candidates:
-        g=fresh(k);ranked=rank(k,g,False)
+        g=fallback[0][1] if fallback else fresh(k)
+        ranked=rank(k,g,False,False,stage)
     else:
         _,g,ranked=max(candidates,key=lambda item:item[0])
-    if level>=2:
-        ranked=rank(k,g,True,level==3)
+    if profile["strong"]:
+        ranked=rank(k,g,True,profile["expert"],stage)
     return g,ranked
 
 def panel(p,r,fill=PANEL,edge=LINE):p.rect(r,fill,edge)
@@ -415,7 +485,7 @@ def start_round(app):
     next_question(app)
 def next_question(app):
     app._ac_index+=1
-    app._ac_board,app._ac_rank=exercise(app._ac_kind,app._ac_mode,app._ac_seed+app._ac_index,getattr(app,"_ac_difficulty","medium"))
+    app._ac_board,app._ac_rank=exercise(app._ac_kind,app._ac_mode,app._ac_seed+app._ac_index,getattr(app,"_ac_difficulty","medium"),app._ac_index)
     app._ac_answer=None;app._ac_done=False
     app._ac_selected=None;app._ac_pending=[];app._ac_notice=""
     app._ac_played_board=None
@@ -475,10 +545,11 @@ def draw_academy(app):
         p.text("ETS EL JUGADOR",467,148,19,GOLD,"bold",maxw=200)
         p.circle((567,207),22,color,GOLD,2)
         p.text(name.upper(),567,239,28,IVORY,"bold",align="center",maxw=201)
+        p.text("Repte "+str(app._ac_index)+" de 5",567,264,16,MUTED,align="center",maxw=200)
         if not answered:
             pending=getattr(app,"_ac_pending",[])
             lines=("Tria la promoció","de la peça.") if pending else instruction(app)
-            for i,line in enumerate(lines):p.text(line,467,285+i*27,21,IVORY,"bold",maxw=200)
+            for i,line in enumerate(lines):p.text(line,467,290+i*27,21,IVORY,"bold",maxw=200)
             if pending:
                 for m,r in promotion_rows(app):
                     label=("Promociona" if m[2] else "No promocionis") if k=="shogi" else {2:"Cavall",3:"Alfil",4:"Torre",5:"Reina"}.get(m[2],str(m[2]))
@@ -492,9 +563,16 @@ def draw_academy(app):
                 notice=getattr(app,"_ac_notice","")
                 if notice:p.text(notice,467,330,17,RED,"bold",maxw=200)
                 selected=getattr(app,"_ac_selected",None)
+                if selected is None and challenge_profile(k,getattr(app,"_ac_difficulty","medium"),app._ac_index)["assist"]:
+                    if k in ("go","c4") or (k=="morris" and g.unplaced[g.turn]>0):
+                        # Show permitted destinations, never the correct answer.
+                        for m,_ in app._ac_rank:
+                            point=m if k in ("go","c4") else m[1]
+                            px,py=board_point(k,point)
+                            p.circle((px,py),4,GOLD)
                 if selected is not None:
                     mark_point(p,k,selected,GOLD)
-                    if getattr(app,"_ac_difficulty","medium")=="easy":
+                    if challenge_profile(k,getattr(app,"_ac_difficulty","medium"),app._ac_index)["assist"]:
                         for m,_ in app._ac_rank:
                             if m[0]==selected:
                                 p.circle(board_point(k,m[1]),5,GOLD)
@@ -513,7 +591,7 @@ def draw_academy(app):
             p.text(reason(k,g,best,sc),36,647,18,IVORY,maxw=624)
         else:
             p.text("Fes la jugada directament al tauler.",36,585,24,IVORY,"bold",maxw=624)
-            p.text("Les jugades empatades també són correctes.",36,627,19,MUTED,maxw=624)
+            p.text("Cada repte augmenta de dificultat.",36,627,19,MUTED,maxw=624)
         btn(p,BACK,"Torna a l'acadèmia",mouse)
         btn(p,BUY,"Acabar" if app._ac_done else "Següent",mouse,answered,True)
 
