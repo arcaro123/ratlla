@@ -123,6 +123,13 @@ try:
         trainer.submit(app,moves[0])
         assert trainer.profile(k)["moves"]==1,k
         assert app._ac_board.snapshot()!=before,k
+        assert app._tr_review and app._tr_lesson,k
+        assert app._tr_lesson["detail"] and app._tr_lesson["advice"],k
+        assert trainer.profile(k)["last_lesson"],k
+        trainer.draw_training(app)
+        app._tr_review_best=True
+        trainer.draw_training(app)
+        trainer.close_lesson(app)
         if app.state=="academy_training":
             app._tr_ready=0
             trainer.update_training(app)
@@ -140,3 +147,12 @@ finally:
     if saved is None:main.SAVE.pop("academy",None)
     else:main.SAVE["academy"]=saved
 print("Adaptive coach matches, reports and persistent profiles passed.")
+
+# Concrete defensive feedback: failing to block an immediate Connect Four win.
+g=a.fresh("c4")
+for m in (0,6,1,6,2,5):a.play("c4",g,m)
+# Red has a winning move; switch to yellow to test failure to block it.
+g.turn=2
+ranked=[(3,10),(4,0)]
+L=trainer.lesson("c4",g,4,ranked)
+assert L["title"]=="Error de defensa" and "Columna 4" in L["detail"],L

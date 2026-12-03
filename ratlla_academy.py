@@ -25,9 +25,9 @@ def normalize_training(raw):
         p={f:max(0,min(10000000,old.get(f,0))) if type(old.get(f,0)) is int else 0 for f in TRAIN_FIELDS}
         for success,total in (("best","moves"),("aggressive","moves"),("attack_good","attacks"),("defense_good","defenses")):
             p[success]=min(p[success],p[total])
-        for f in ("last_attack","last_defense"):
+        for f in ("last_attack","last_defense","last_lesson"):
             v=old.get(f,"")
-            p[f]=v[:180] if isinstance(v,str) else ""
+            p[f]=v[:360 if f=="last_lesson" else 180] if isinstance(v,str) else ""
         result[k]=p
     return result
 

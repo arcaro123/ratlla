@@ -25,6 +25,11 @@ FINISH=(448,695,228,40)
 PASS=(275,695,163,40)
 REPORT_BACK=(24,695,242,40)
 REPORT_PLAY=(350,695,326,40)
+REVIEW_OWN=(24,695,155,40)
+REVIEW_BEST=(187,695,155,40)
+REVIEW_END=(350,695,145,40)
+REVIEW_NEXT=(503,695,173,40)
+REVIEW_LAST=(448,695,228,40)
 
 def profile(k):
     return ac.progress()["training"][k]
@@ -127,6 +132,83 @@ def observe(k,g,m,ranked,p):
         p["last_defense"]=defense_note
     return attack_note,defense_note
 
+def immediate_reply(k,g):
+    if g.winner or g.draw:return None,0
+    moves=ac.legal(k,g)
+    if not moves:return None,0
+    m=max(moves,key=lambda m:tactical_gain(k,g,m))
+    gain=tactical_gain(k,g,m)
+    return (m,gain) if gain>0 else (None,0)
+
+def piece_name(k,v):
+    names=("","peó","cavall","alfil","torre","reina","rei") if k=="chess" else ("","peó","llança","cavall","plata","or","alfil","torre","rei","peó promocionat","llança promocionada","cavall promocionat","plata promocionada","alfil promocionat","torre promocionada")
+    return names[abs(v)] if 0<abs(v)<len(names) else "peça"
+
+def why_move(k,g,m,h):
+    if h.winner==g.turn:return "Amb aquesta jugada guanyes la partida."
+    if k in ("morris","c4"):
+        n=threat(k,flip(k,h))
+        if n>=12:return "Crees diverses opcions de victòria al pròxim torn."
+        if n>=6:return "Crees una amenaça de victòria al pròxim torn."
+        if threat(k,flip(k,g))>threat(k,h):return "Redueixes les opcions de victòria immediata del rival."
+        if k=="c4":
+            if m==3:return "La columna central participa en més línies de quatre."
+            return "Construeix connexions i comprova les diagonals abans de posar la fitxa."
+        return "Busca una fitxa que participi en dues línies i mantingui espai per moure's."
+    if k=="go":
+        nb,cap=ac.A["go_play"](g.board,m,g.cur)
+        group,libs=ac.A["go_group"](nb,m)
+        if cap:return "Captures "+str(cap)+" pedres i redueixes la força rival."
+        if threat(k,flip(k,g))>threat(k,h):return "Redueixes el risc de captura dels teus grups."
+        return "El grup queda amb "+str(len(libs))+" llibertats. "+("Evita quedar en atari." if len(libs)==1 else "Les connexions donen seguretat i influència.")
+    f,d,pr=m[:3]
+    if g.board[d]:return "Captures "+piece_name(k,g.board[d])+"; comprova si el rival pot recapturar."
+    if pr:return "Promociones la peça per ampliar les seves opcions."
+    if k=="shogi" and f<0:return "Reintrodueixes una peça de la mà per augmentar la pressió."
+    if threat(k,flip(k,g))>threat(k,h):return "Redueixes una amenaça de captura del rival."
+    if k=="chess" and h.in_check():return "Dones escac i obligues el rival a respondre."
+    if k=="shogi" and h.checked(h.side):return "Dones escac i forces una resposta del rival."
+    if k=="chess" and f>=0 and abs(g.board[f]) in (2,3) and f//8 in (0,7):
+        return "Desenvolupes una peça menor i augmentes la seva activitat."
+    if k=="chess" and d in (27,28,35,36):return "Ocupes el centre, des d'on pots controlar més caselles."
+    return "Millores l'activitat de les peces segons el motor; vigila la resposta rival."
+
+def lesson(k,g,m,ranked):
+    scores=dict(ranked);best,top=ranked[0]
+    own=copy.deepcopy(g);alternative=copy.deepcopy(g)
+    ac.play(k,own,m);ac.play(k,alternative,best)
+    gap=max(0,top-scores[m]);good=gap<=1e-6
+    reply,risk=immediate_reply(k,own)
+    other_reply,other_risk=immediate_reply(k,alternative)
+    attack,pressure=features(k,g,m)
+    better_attack,better_pressure=features(k,g,best)
+    if k in ("morris","c4") and risk>=12 and other_risk<12:
+        title="Error de defensa"
+        detail="El rival pot guanyar amb "+ac.notation(k,reply)+"."
+    elif k in ("morris","c4") and better_attack>=12 and attack<12:
+        title="Oportunitat d'atac"
+        detail="Hi havia una jugada que guanyava o creava una amenaça decisiva."
+    elif risk>other_risk and reply is not None:
+        title="Vigila la defensa"
+        if k in ("chess","shogi") and own.board[reply[1]]:
+            detail="El rival pot capturar "+piece_name(k,own.board[reply[1]])+" amb "+ac.notation(k,reply)+"."
+        elif k=="go":
+            detail="El rival té una captura disponible a "+ac.notation(k,reply)+"."
+        else:detail="El rival té una resposta forta: "+ac.notation(k,reply)+"."
+    elif better_attack>attack and not good:
+        title="Millora l'atac"
+        detail="L'alternativa crea més pressió o guanya més material immediat."
+    elif good:
+        title="Bona jugada"
+        detail=why_move(k,g,m,own)
+    else:
+        title="Jugada millorable" if gap>=ac.SCORE_SCALE[k]*.5 else "Jugada acceptable"
+        detail="El motor prefereix una altra opció. Compara les dues posicions."
+    advice=why_move(k,g,best,alternative)
+    return {"before":g,"own":own,"best_board":alternative,"move":m,"best":best,
+            "title":title,"detail":detail,"advice":advice,"reply":reply,"good":good,
+            "number":own.move_count}
+
 def adaptive_move(k,g,ranked,p):
     if not ranked:return None
     best,top=ranked[0]
@@ -151,6 +233,7 @@ def start(app):
     app._ac_board=ac.fresh(k)
     app._ac_answer=None;app._ac_selected=None;app._ac_pending=[];app._ac_notice=""
     app._ac_rank=[];app._tr_notes=[]
+    app._tr_lesson=None;app._tr_review=False;app._tr_review_best=False;app._tr_resume=False
     app._tr_before=copy.deepcopy(profile(k))
     app._tr_human=app._ac_board.turn
     # Alternate which side the player controls across completed sessions.
@@ -179,13 +262,18 @@ def submit(app,m):
     if app.state!="academy_training" or g.winner or g.draw or g.turn!=app._tr_human:return
     if m not in ac.legal(k,g):return
     ranked=ac.rank(k,g,False,False,2)
+    if ranked:
+        review=lesson(k,copy.deepcopy(g),m,ranked)
+        app._tr_lesson=review
+        app._tr_review=True;app._tr_review_best=False;app._tr_resume=True
+        profile(k)["last_lesson"]=(review["detail"]+" "+review["advice"])[:360]
     notes=observe(k,g,m,ranked,profile(k))
     app._tr_notes=[n for n in notes if n]
     ac.play(k,g,m);app._tr_last=m
     app._ac_selected=None;app._ac_pending=[];app._ac_rank=[];app._ac_notice=""
     ac.A["write_save"]()
     app._tr_ready=time.monotonic()+.4
-    if g.winner or g.draw:finish(app)
+    if (g.winner or g.draw) and not app._tr_review:finish(app)
 
 def pass_turn(app):
     g=app._ac_board
@@ -200,7 +288,7 @@ def pass_turn(app):
     if g.winner or g.draw:finish(app)
 
 def update_training(app):
-    if app.state!="academy_training":return
+    if app.state!="academy_training" or getattr(app,"_tr_review",False):return
     g=app._ac_board;k=app._ac_kind
     if g.winner or g.draw:finish(app);return
     if g.turn==app._tr_human:return
@@ -268,10 +356,51 @@ def draw_report(app,p,mouse,session=False):
         ac.btn(p,BACK,"Acadèmia",mouse)
         p.text({"attack":"Prioritat: atac","defense":"Prioritat: defensa","balanced":"Perfil en aprenentatge"}[focus],670,704,18,MUTED,align="right")
 
+def draw_lesson(app,p,mouse):
+    k=app._ac_kind;L=app._tr_lesson
+    best=app._tr_review_best
+    ac.base(p,"Consell de l'entrenador",LABELS[k]+" · Jugada "+str(L["number"])+" · Revisa abans de continuar")
+    ac.board(p,k,L["best_board"] if best else L["own"],*ac.ROUND_BOARD)
+    move=L["best"] if best else L["move"]
+    dest=move if k in ("c4","go") else move[1]
+    color=GOLD if best else ac.GREEN if L["good"] else ac.RED
+    if k not in ("c4","go") and move[0] is not None and move[0]>=0:
+        ac.mark_point(p,k,move[0],color)
+        p.line(ac.board_point(k,move[0]),ac.board_point(k,dest),color,3)
+    ac.mark_point(p,k,dest,color)
+    if not best and L["reply"] is not None:
+        reply=L["reply"];d=reply if k in ("go","c4") else reply[1]
+        ac.mark_point(p,k,d,ac.RED)
+    ac.panel(p,(458,133,218,429),SIDE,GOLD)
+    p.text("ANÀLISI",467,148,21,GOLD,"bold")
+    p.text("La teva jugada",467,198,19,MUTED)
+    p.text(ac.notation(k,L["move"]),467,226,22,IVORY,"bold",maxw=200)
+    p.text("Recomanada",467,269,19,MUTED)
+    p.text(ac.notation(k,L["best"]),467,297,22,GOLD,"bold",maxw=200)
+    if L["reply"] is not None:
+        p.text("Possible resposta",467,342,17,MUTED,maxw=200)
+        p.text(ac.notation(k,L["reply"]),467,368,20,ac.RED,maxw=200)
+    p.text("Alternativa" if best else "La teva posició",467,494,19,GOLD if best else IVORY,"bold",maxw=200)
+    ac.panel(p,(24,571,652,112),SIDE,LINE)
+    p.text(L["title"],36,577,23,ac.GREEN if L["good"] else GOLD,"bold",maxw=624)
+    wrapped(p,L["advice"] if best else L["detail"],36,610,624,20)
+    ac.btn(p,REVIEW_OWN,"La teva jugada",mouse,True,not best)
+    ac.btn(p,REVIEW_BEST,"Millor jugada",mouse,True,best)
+    ac.btn(p,REVIEW_END,"Informe",mouse)
+    ac.btn(p,REVIEW_NEXT,"Continua",mouse,True,True)
+
+def close_lesson(app):
+    app._tr_review=False
+    app._tr_resume=False
+    app._tr_ready=time.monotonic()+.3
+    if app._ac_board.winner or app._ac_board.draw:finish(app)
+
 def draw_training(app):
     p=ac.painter();mouse=ac.A["mouse_pos"]()
     if app.state!="academy_training":
         draw_report(app,p,mouse,app.state=="academy_report");return
+    if getattr(app,"_tr_review",False) and app._tr_lesson:
+        draw_lesson(app,p,mouse);return
     k=app._ac_kind;g=app._ac_board
     human=g.turn==app._tr_human
     ac.base(p,LABELS[k]+" · Entrenador","Partida d'entrenament · aprèn dels teus moviments")
@@ -308,14 +437,13 @@ def draw_training(app):
     ac.panel(p,(24,571,652,112),SIDE,LINE)
     p.text("OBSERVACIONS DE L'ENTRENADOR",36,582,19,GOLD,"bold")
     p.text(str(g.move_count)+" jugades",664,582,17,MUTED,align="right")
-    if app._tr_notes:
-        for i,n in enumerate(app._tr_notes[:2]):p.text(n,36,614+i*26,18,IVORY,maxw=624)
+    if app._tr_lesson:
+        wrapped(p,app._tr_lesson["advice"],36,614,624,19)
     else:
-        p.text("Juga amb normalitat. Analitzaré les teves decisions.",36,614,20,IVORY,maxw=624)
-        p.text("La partida no modifica els punts ni les classificacions.",36,643,17,MUTED,maxw=624)
+        wrapped(p,ADVICE[k][0][0]+" "+ADVICE[k][1][0],36,614,624,19)
     ac.btn(p,BACK,"Acaba i analitza",mouse)
     if k=="go":ac.btn(p,PASS,"Passa",mouse,human and not pending)
-    ac.btn(p,FINISH,"Veure informe",mouse,True,True)
+    ac.btn(p,REVIEW_LAST,"Revisa l'última jugada",mouse,bool(app._tr_lesson),True)
 
 def process_training(app,events):
     pg=ac.A["pygame"]
@@ -337,7 +465,16 @@ def process_training(app,events):
             if contains(REPORT_BACK,pos):app.state="academy_coach";return
             if contains(REPORT_PLAY,pos):start(app);return
         elif app.state=="academy_training":
-            if contains(BACK,pos) or contains(FINISH,pos):finish(app);return
+            if getattr(app,"_tr_review",False):
+                if contains(REVIEW_OWN,pos):app._tr_review_best=False;return
+                if contains(REVIEW_BEST,pos):app._tr_review_best=True;return
+                if contains(REVIEW_END,pos):finish(app);return
+                if contains(REVIEW_NEXT,pos):close_lesson(app);return
+                continue
+            if contains(BACK,pos):finish(app);return
+            if contains(REVIEW_LAST,pos):
+                if app._tr_lesson:app._tr_review=True;app._tr_review_best=False
+                return
             if app._ac_board.turn!=app._tr_human:continue
             if contains(PASS,pos) and app._ac_kind=="go" and not app._ac_pending:pass_turn(app);return
             if app._ac_pending:
