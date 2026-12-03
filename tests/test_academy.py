@@ -201,6 +201,11 @@ assert app.state=="academy_replay" and app._rp_reviews
 app._rp_index=next(i for i,L in enumerate(app._rp_reviews) if L["move"]==5 and L["best"]==3)
 main.select_screen(False);replay.draw_replay(app)
 app._rp_view="best";replay.draw_replay(app)
+replay.line_step(app)
+assert app._rp_view=="line" and app._rp_line_moves==[3]
+replay.draw_replay(app)
+replay.line_step(app)
+assert len(app._rp_line_moves)==2
 replay.branch_start(app)
 assert app._ac_board.turn==2 and app.state=="academy_branch"
 replay.branch_submit(app,3)

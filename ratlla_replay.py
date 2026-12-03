@@ -14,7 +14,9 @@ BEST=(467,457,198,40)
 BEFORE=(467,504,198,40)
 PAGE_PREV=(24,642,130,38)
 PAGE_NEXT=(546,642,130,38)
-SIDE_CHOICE=(188,642,324,38)
+SIDE_CHOICE=(24,642,318,38)
+LINE_STEP=(358,642,318,38)
+LINE_ALL=(24,642,652,38)
 PASS=(275,695,139,40)
 def outcome(g,side):
     if g.draw:return "Taules"
@@ -39,9 +41,13 @@ def identify(k,before,after):
     elif last:
         for m in ac.legal(k,before):
             if m[:2]!=tuple(last):continue
-            g=copy.deepcopy(before);ac.play(k,g,m)
+            g=lean(before);ac.play(k,g,m)
             if position_data(k,g)==position_data(k,after):return m
     raise ValueError("Moviment no recuperable")
+def lean(g):
+    h=copy.copy(g);h.__dict__={key:copy.deepcopy(v) for key,v in g.__dict__.items() if key!="stack"};h.stack=[]
+    return h
+
 def reconstruct(k,g):
     if not getattr(g,"stack",None) or len(g.stack)>200:raise ValueError("Historial incomplet")
     work=copy.deepcopy(g);reverse=[]
@@ -119,19 +125,19 @@ def scan_one(app):
     r=app._rp_record;k=r["kind"];g=app._rp_game;i=app._rp_at
     if i>=len(r["moves"]):
         app._rp_reviews=app._rp_reviews or app._rp_all
-        app._rp_index=0;app._rp_view="own";app.state="academy_replay";return
+        app._rp_index=0;app._rp_view="own";app._rp_line=None;app.state="academy_replay";return
     m=decode_move(r["moves"][i])
     try:
         if g.turn==app._rp_side:
             ranked=ac.rank(k,g,False,False,2)
             if ranked and m in dict(ranked):
-                L=tr.lesson(k,copy.deepcopy(g),m,ranked)
+                L=tr.lesson(k,lean(g),m,ranked)
                 app._rp_all.append(L)
                 if not L["good"]:app._rp_reviews.append(L)
             elif ranked and k=="go" and m is None:
-                own=copy.deepcopy(g);own.pass_move(own.turn)
-                best=ranked[0][0];alt=copy.deepcopy(g);ac.play(k,alt,best)
-                L={"before":copy.deepcopy(g),"own":own,"best_board":alt,"move":None,"best":best,"title":"Revisa el passi","detail":"Passar pot cedir la iniciativa si encara hi ha grups febles.","advice":tr.why_move(k,g,best,alt),"reply":None,"good":False,"number":own.move_count}
+                own=lean(g);own.pass_move(own.turn)
+                best=ranked[0][0];alt=lean(g);ac.play(k,alt,best)
+                L={"before":lean(g),"own":own,"best_board":alt,"move":None,"best":best,"title":"Revisa el passi","detail":"Passar pot cedir la iniciativa si encara hi ha grups febles.","advice":tr.why_move(k,g,best,alt),"reply":None,"good":False,"number":own.move_count}
                 app._rp_reviews.append(L);app._rp_all.append(L)
         apply_record(k,g,m)
     except (ValueError,TypeError,KeyError,AttributeError,IndexError):
@@ -142,9 +148,27 @@ def side_label(k,s):
     return "Blanques" if s=="W" else "Negres"
 def label(k,m):return "Passa" if m is None else ac.notation(k,m)
 def current(app):return app._rp_reviews[app._rp_index]
+def line_step(app):
+    L=current(app);k=app._ac_kind
+    if app._rp_view!="line" or app._rp_line is None:
+        app._rp_line=lean(L["before"]);app._rp_line_moves=[]
+        app._rp_view="line"
+        m=L["best"]
+    else:
+        g=app._rp_line
+        if g.winner or g.draw or len(app._rp_line_moves)>=6:
+            app._rp_line=None;app._rp_view="best";return
+        bot=ac.A["make_bot"](k,ac.A["BOT_PARAMS"][k]["medium"])
+        m=bot.choose(g,g.turn)
+        if m is None and k!="go":return
+    g=app._rp_line
+    apply_record(k,g,m)
+    app._rp_line_moves.append(m)
+
 def branch_start(app):
     L=current(app);k=app._ac_kind
     app._ac_board=copy.deepcopy(L["before"]);app._ac_answer=None
+    if k=="morris":app._ac_board.track=True
     app._ac_selected=None;app._ac_pending=[];app._ac_notice=""
     app._rp_branch_side=app._rp_side;app._rp_branch_last=None
     app._rp_branch_initial=app._ac_board.move_count
@@ -210,9 +234,10 @@ def draw_replay(app):
         if not app._rp_reviews:tr.wrapped(p,"No s'han trobat moviments analitzables d'aquest color.",36,200,620,23)
         else:
             L=current(app);k=app._ac_kind;view=app._rp_view
-            g=L["before"] if view=="before" else L["best_board"] if view=="best" else L["own"]
+            g=app._rp_line if view=="line" else L["before"] if view=="before" else L["best_board"] if view=="best" else L["own"]
             ac.board(p,k,g,*ac.ROUND_BOARD)
-            if view!="before":mark(p,k,L["best"] if view=="best" else L["move"],GOLD if view=="best" else ac.RED if not L["good"] else ac.GREEN)
+            if view=="line":mark(p,k,app._rp_line_moves[-1],GOLD)
+            elif view!="before":mark(p,k,L["best"] if view=="best" else L["move"],GOLD if view=="best" else ac.RED if not L["good"] else ac.GREEN)
             if view=="own" and L["reply"] is not None:mark(p,k,L["reply"],ac.RED)
             ac.panel(p,(458,133,218,429),SIDE,GOLD)
             p.text("JUGADA "+str(L["number"]),467,148,23,GOLD,"bold",maxw=200)
@@ -223,9 +248,17 @@ def draw_replay(app):
                 p.text("Possible resposta:",467,348,17,MUTED,maxw=200);p.text(label(k,L["reply"]),467,371,19,ac.RED,maxw=200)
             ac.btn(p,OWN,"La teva jugada",mouse,True,view=="own");ac.btn(p,BEST,"Millor jugada",mouse,True,view=="best");ac.btn(p,BEFORE,"Posició anterior",mouse,True,view=="before")
             ac.panel(p,(24,571,652,66),SIDE,LINE)
-            p.text(L["title"] if view!="best" else "Per què és millor?",36,575,21,GOLD,"bold")
-            tr.wrapped(p,L["advice"] if view=="best" else L["detail"],36,601,624,16)
-        if app._rp_record.get("side") is None:ac.btn(p,SIDE_CHOICE,"Canvia el color analitzat",mouse)
+            if view=="line":
+                p.text("Possible continuació · "+str(len(app._rp_line_moves))+"/6",36,575,21,GOLD,"bold")
+                tr.wrapped(p," · ".join(label(k,m) for m in app._rp_line_moves),36,601,624,16)
+            else:
+                p.text(L["title"] if view!="best" else "Per què és millor?",36,575,21,GOLD,"bold")
+                tr.wrapped(p,L["advice"] if view=="best" else L["detail"],36,601,624,16)
+        local=app._rp_record.get("side") is None
+        if local:ac.btn(p,SIDE_CHOICE,"Canvia el color analitzat",mouse)
+        line_label="Mostra una continuació"
+        if app._rp_view=="line":line_label="Següent moviment" if len(app._rp_line_moves)<6 and not (app._rp_line.winner or app._rp_line.draw) else "Torna a la millor jugada"
+        ac.btn(p,LINE_STEP if local else LINE_ALL,line_label,mouse,bool(app._rp_reviews))
         ac.btn(p,BACK,"Partides",mouse);ac.btn(p,PREV,"Anterior",mouse,app._rp_index>0);ac.btn(p,NEXT,"Següent",mouse,app._rp_index+1<len(app._rp_reviews));ac.btn(p,ACTION,"Rejuga des d'aquí",mouse,bool(app._rp_reviews),True);return
     k=app._ac_kind;g=app._ac_board;human=g.turn==app._rp_branch_side
     ac.base(p,"Simulació de partida",ac.LABELS[k]+" · "+side_label(k,app._rp_branch_side)+" · Sense modificar l'original")
@@ -281,6 +314,7 @@ def process_replay(app,events):
             if contains(SIDE_CHOICE,pos) and app._rp_record.get("side") is None:
                 k=app._ac_kind;app._rp_side=ac.A["SECOND"][k] if app._rp_side==ac.A["FIRST"][k] else ac.A["FIRST"][k];start_scan(app);return
             if not app._rp_reviews:continue
+            if contains(LINE_STEP if app._rp_record.get("side") is None else LINE_ALL,pos):line_step(app);return
             if contains(PREV,pos):app._rp_index=max(0,app._rp_index-1);app._rp_view="own";return
             if contains(NEXT,pos):app._rp_index=min(len(app._rp_reviews)-1,app._rp_index+1);app._rp_view="own";return
             if contains(OWN,pos):app._rp_view="own";return
