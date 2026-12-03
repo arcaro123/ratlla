@@ -35,6 +35,7 @@ def side_pos(rect, pos):
 
 
 def active_key(app):
+    if app.state.startswith('academy'): return 'academy'
     return app.state if app.state in NAV_RECTS else 'library'
 
 
@@ -91,6 +92,9 @@ def navigate(app, key):
             app._sidebar_pending = key
             return
     app._sidebar_pending = None
+    if app.state == 'academy_training':
+        from ratlla_training import finish
+        finish(app)
     if playing:
         app.leave()
     app.state = target
