@@ -109,6 +109,17 @@ jobs:
           assert '</head>' in html and '</body>' in html
           html = html.replace('</head>', responsive + '\n</head>', 1)
           html = html.replace('</body>', '<div id="ratlla-rotate">Gira el mòbil en horitzontal per jugar amb una pantalla més gran.</div>\n</body>', 1)
+          # A new deployment must not load a cached game package from an older build.
+          import os
+          version = os.environ["GITHUB_SHA"][:12]
+          for suffix in ("apk", "tar.gz"):
+              old = "ratlla." + suffix
+              new = "ratlla-" + version + "." + suffix
+              archive = path.parent / old
+              if archive.exists():
+                  assert old in html, "Missing archive reference"
+                  archive.rename(path.parent / new)
+                  html = html.replace(old, new)
           path.write_text(html, encoding="utf-8")
           PY
       - name: Deploy to GitHub Pages

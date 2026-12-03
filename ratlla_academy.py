@@ -8,6 +8,9 @@ UNLOCK=1000
 PRICE=5000
 GAMES=("chess","c4","morris","go","shogi")
 LABELS={"chess":"Escacs","c4":"4 en ratlla","morris":"Tres en ratlla","go":"Go","shogi":"Shogi"}
+DIFFICULTIES=("easy","medium","hard","impossible")
+DIFF_LABELS={"easy":"Fàcil","medium":"Mitjà","hard":"Difícil","impossible":"Impossible"}
+DIFF_DESC={"easy":"Posicions senzilles i ajuda de moviments.","medium":"Posicions variades, sense pistes.","hard":"Posicions avançades i anàlisi més profunda.","impossible":"Posicions complexes i màxima anàlisi local."}
 GREEN=(133,195,160)
 RED=(214,135,118)
 A=None
@@ -70,11 +73,11 @@ def play(k,g,m):
         if s is not None:g.handle_click(A["POINTS_CONFIG"][s],g.turn)
         g.handle_click(A["POINTS_CONFIG"][d],g.turn)
 
-def rank(k,g,strong=False):
+def rank(k,g,strong=False,expert=False):
     """Rank legal moves at a completed search depth; no live game mutation."""
     moves=legal(k,g)
     if not moves:return []
-    deadline=time.monotonic()+(.65 if strong else .19)
+    deadline=time.monotonic()+(1.15 if expert else .65 if strong else .19)
     if k=="chess":
         bot=A["ChessBot"](think=.65,max_depth=4,blunder=0)
         base=g.clone()
@@ -88,7 +91,7 @@ def rank(k,g,strong=False):
             bot.deadline=time.time()+max(.001,deadline-time.monotonic())
             bot.nodes=0
             return -bot.nega(p,depth,-A["INF"],A["INF"],1)
-        depths=range(1,4 if strong else 2)
+        depths=range(1,5 if expert else 4 if strong else 2)
     elif k=="shogi":
         bot=A["ShogiBot"](depth=3,blunder=0)
         p=copy.deepcopy(g);moves=bot.ordered(p,moves)
@@ -98,7 +101,7 @@ def rank(k,g,strong=False):
                 if depth==0:return -bot.evaluate(p)
                 return -bot.search(p,depth,-1e9,1e9,deadline)
             finally:p.unmake(rec)
-        depths=range(1,3 if strong else 2)
+        depths=range(1,4 if expert else 3 if strong else 2)
     elif k=="c4":
         bot=A["C4Bot"](think=.65,max_depth=8,blunder=0)
         bits=[0,0,0]
@@ -114,7 +117,7 @@ def rank(k,g,strong=False):
             bot.deadline=time.time()+max(.001,deadline-time.monotonic())
             bot.nodes=0
             return -bot.nega(opp,me|b,mask|b,depth,-A["INF"],A["INF"],1)
-        depths=range(1,7 if strong else 4)
+        depths=range(1,9 if expert else 7 if strong else 4)
     elif k=="morris":
         role=1 if g.turn=="W" else 2
         def score(m,depth):
@@ -122,7 +125,7 @@ def rank(k,g,strong=False):
             if b.apply(role,m):return 10000
             b.deadline=time.time()+max(.001,deadline-time.monotonic())
             return -b.nega(3-role,depth,-A["INF"],A["INF"],1)
-        depths=range(1,4 if strong else 2)
+        depths=range(1,5 if expert else 4 if strong else 2)
     else:
         color=g.cur
         def score(m,depth):
@@ -198,20 +201,62 @@ def reason(k,g,m,score):
     if k=="c4":return "Crea o bloqueja amenaces de quatre fitxes; controla el centre."
     return "Construeix línies de tres i evita amenaces immediates."
 
-def exercise(k,mode,seed):
+def tactical_value(k,g,m,score):
+    if k=="morris":
+        b=morris_bot(g);return 3 if b.apply(1 if g.turn=="W" else 2,m) else 0
+    if k=="c4":
+        h=copy.deepcopy(g);h.drop(m,g.turn)
+        return 3 if h.winner else 0
+    if k=="go":
+        nb,cap=A["go_play"](g.board,m,g.cur)
+        return min(3,cap)
+    if g.board[m[1]]:return 2
+    if m[2]:return 1
+    return 0
+
+def exercise(k,mode,seed,difficulty="medium"):
     rng=random.Random(seed)
-    # Positions are produced with legal moves. No fabricated board states.
-    for _ in range(8):
+    difficulty=difficulty if difficulty in DIFFICULTIES else "medium"
+    # Advance each ruleset at its own pace. The hard levels include later positions.
+    spans={
+        "morris":((3,8),(8,16),(13,23),(17,31)),
+        "c4":((4,10),(8,17),(14,24),(20,32)),
+        "chess":((4,10),(8,20),(18,34),(28,50)),
+        "go":((5,12),(12,23),(23,40),(35,57)),
+        "shogi":((4,10),(8,20),(18,32),(25,45)),
+    }
+    level=DIFFICULTIES.index(difficulty)
+    lo,hi=spans[k][level]
+    if mode=="tactics":lo=max(2,lo-2)
+    candidates=[]
+    for _ in range(10):
         g=fresh(k)
-        count=rng.randint(6,12) if mode=="tactics" else rng.randint(8,20)
-        for i in range(count):
+        for i in range(rng.randint(lo,hi)):
             moves=legal(k,g)
             if not moves:break
             play(k,g,rng.choice(moves))
-        if not g.winner and not g.draw:
-            ranked=rank(k,g,False)
-            if len(ranked)>=3:return g,ranked
-    g=fresh(k);return g,rank(k,g,False)
+        if g.winner or g.draw:continue
+        ranked=rank(k,g,False)
+        if len(ranked)<3:continue
+        m,score=ranked[0]
+        tactical=tactical_value(k,g,m,score)
+        gap=score-ranked[1][1]
+        if level==0:
+            quality=4*tactical+min(3,max(0,gap))
+        elif level==1:
+            quality=(2*tactical if mode=="tactics" else 0)-max(0,tactical-2)
+        else:
+            quality=(2 if mode=="tactics" and tactical==1 else 0)-3*tactical+min(4,len(ranked)/12)
+            if level==3:quality+=2 if gap>0 else -2
+        candidates.append((quality,g,ranked))
+        if len(candidates)>=(3 if level==1 else 4):break
+    if not candidates:
+        g=fresh(k);ranked=rank(k,g,False)
+    else:
+        _,g,ranked=max(candidates,key=lambda item:item[0])
+    if level>=2:
+        ranked=rank(k,g,True,level==3)
+    return g,ranked
 
 def panel(p,r,fill=PANEL,edge=LINE):p.rect(r,fill,edge)
 def btn(p,r,label,mouse,enabled=True,accent=False):
@@ -270,10 +315,12 @@ def board(p,k,g,x=32,y=145,size=322):
 
 BACK=(24,695,235,42)
 BUY=(385,695,291,38)
-MODES=((24,593,318,72),(358,593,318,72))
+MODES=((24,502,318,43),(358,502,318,43))
+LEVEL_ROWS=tuple((24+i*165,575,157,45) for i in range(4))
+START=(24,649,652,38)
 COACH=(248,8,194,33)
 CLOSE=(24,690,170,40)
-def game_rows():return [(24+(i%2)*330,210+(i//2)*115,318,102) for i in range(5)]
+def game_rows():return [(24+(i%2)*330,186+(i//2)*94,318,88) for i in range(5)]
 ROUND_BOARD=(28,137,420)
 def board_point(k,i):
     x,y,size=ROUND_BOARD
@@ -305,7 +352,7 @@ def turn_info(k,g):
     if k=="c4":
         return ("Vermelles",(195,94,71)) if g.turn==1 else ("Daurades",GOLD)
     if g.turn=="W":return "Blanques",IVORY
-    return ("Negres · blau fosc",(51,85,96)) if k=="morris" else ("Negres",(41,52,55))
+    return ("Negres",(51,85,96)) if k=="morris" else ("Negres",(25,32,36) if k=="go" else (41,52,55))
 
 def hand_rows(app):
     if app._ac_kind!="shogi":return []
@@ -368,7 +415,7 @@ def start_round(app):
     next_question(app)
 def next_question(app):
     app._ac_index+=1
-    app._ac_board,app._ac_rank=exercise(app._ac_kind,app._ac_mode,app._ac_seed+app._ac_index)
+    app._ac_board,app._ac_rank=exercise(app._ac_kind,app._ac_mode,app._ac_seed+app._ac_index,getattr(app,"_ac_difficulty","medium"))
     app._ac_answer=None;app._ac_done=False
     app._ac_selected=None;app._ac_pending=[];app._ac_notice=""
     app._ac_played_board=None
@@ -394,33 +441,40 @@ def draw_academy(app):
     p=painter();mouse=A["mouse_pos"]();pr=progress();pts=A["SAVE"]["points"]
     if app.state=="academy":
         base(p,"Acadèmia","Entrena amb posicions reals i un entrenador personal.")
-        panel(p,(24,120,652,76),SIDE,GOLD)
-        p.text("ACTIVITATS  /  "+("DESBLOQUEJADES" if pr["unlocked"] else "1.000 PUNTS"),38,128,19,GOLD,"bold")
-        p.text("5 posicions per sessió · 2 tipus d'exercici per joc",38,154,18,IVORY,maxw=620)
+        panel(p,(24,112,652,66),SIDE,GOLD)
+        p.text("ACTIVITATS  /  "+("DESBLOQUEJADES" if pr["unlocked"] else "1.000 PUNTS"),38,117,19,GOLD,"bold")
+        p.text("5 posicions per sessió · 2 tipus d'exercici per joc",38,144,18,IVORY,maxw=620)
         if not pr["unlocked"]:
-            p.rect((38,180,620,6),LINE);p.rect((38,180,int(620*min(1,max(0,pts/UNLOCK))),6),GOLD)
+            p.rect((38,169,620,5),LINE);p.rect((38,169,int(620*min(1,max(0,pts/UNLOCK))),5),GOLD)
         for k,r in zip(GAMES,game_rows()):
             x,y,w,h=r;panel(p,r,ACTIVE if getattr(app,"_ac_kind","chess")==k else PANEL)
             p.image(k+"_card.jpg",(x+4,y+4,115,h-8))
             p.text(LABELS[k],x+130,y+10,27,IVORY,"serif",maxw=179)
             recs=[pr["sessions"].get(k+":"+m,{}).get("best",0) for m in ("best","tactics")]
-            p.text("Millor marca: "+str(max(recs))+"/5",x+130,y+47,17,MUTED,maxw=176)
-            p.text("Selecciona" if pr["unlocked"] else "Bloquejat",x+130,y+72,16,GOLD,maxw=176)
-        for r,l in zip(MODES,("Les 5 millors jugades","Tàctica i defensa")):btn(p,r,l,mouse,pr["unlocked"])
+            p.text("Millor marca: "+str(max(recs))+"/5",x+130,y+43,17,MUTED,maxw=176)
+            p.text("Selecciona" if pr["unlocked"] else "Bloquejat",x+130,y+64,16,GOLD,maxw=176)
+        p.text("TIPUS D'EXERCICI",24,474,18,GOLD,"bold")
+        for r,mode,l in zip(MODES,("best","tactics"),("Les 5 millors jugades","Tàctica i defensa")):
+            btn(p,r,l,mouse,pr["unlocked"],getattr(app,"_ac_mode","best")==mode)
+        p.text("DIFICULTAT",24,550,19,GOLD,"bold")
+        difficulty=getattr(app,"_ac_difficulty","medium")
+        for r,level in zip(LEVEL_ROWS,DIFFICULTIES):
+            btn(p,r,DIFF_LABELS[level],mouse,pr["unlocked"],difficulty==level)
+        p.text(DIFF_DESC[difficulty] if pr["unlocked"] else "Desbloqueja l'acadèmia amb 1.000 punts.",24,623,17,MUTED,maxw=652)
+        btn(p,START,"Comença l'entrenament",mouse,pr["unlocked"],True)
         btn(p,BACK,"Biblioteca",mouse)
         btn(p,BUY,"Entrenador adquirit" if pr["coach"] else "Entrenador · 5.000 pts",mouse,not pr["coach"] and pts>=PRICE,True)
-        p.text(getattr(app,"_ac_message","Compra única · ajuda en partides contra el bot"),24,668,16,MUTED,maxw=650)
     else:
         k=app._ac_kind;g=app._ac_board
-        base(p,LABELS[k]+" · "+str(app._ac_index)+"/5","Troba la millor jugada sobre el tauler.")
+        base(p,LABELS[k]+" · "+str(app._ac_index)+"/5",DIFF_LABELS[getattr(app,"_ac_difficulty","medium")]+" · Troba la millor jugada sobre el tauler.")
         answered=app._ac_answer is not None
         displayed=getattr(app,"_ac_played_board",None) if answered else None
         board(p,k,displayed if displayed is not None else g,*ROUND_BOARD)
         panel(p,(458,133,218,429),SIDE,GOLD)
         name,color=turn_info(k,g)
-        p.text("EL TEU COLOR",467,148,19,GOLD,"bold",maxw=200)
+        p.text("ETS EL JUGADOR",467,148,19,GOLD,"bold",maxw=200)
         p.circle((567,207),22,color,GOLD,2)
-        p.text(name,567,239,24,IVORY,"bold",align="center",maxw=201)
+        p.text(name.upper(),567,239,28,IVORY,"bold",align="center",maxw=201)
         if not answered:
             pending=getattr(app,"_ac_pending",[])
             lines=("Tria la promoció","de la peça.") if pending else instruction(app)
@@ -438,7 +492,12 @@ def draw_academy(app):
                 notice=getattr(app,"_ac_notice","")
                 if notice:p.text(notice,467,330,17,RED,"bold",maxw=200)
                 selected=getattr(app,"_ac_selected",None)
-                if selected is not None:mark_point(p,k,selected,GOLD)
+                if selected is not None:
+                    mark_point(p,k,selected,GOLD)
+                    if getattr(app,"_ac_difficulty","medium")=="easy":
+                        for m,_ in app._ac_rank:
+                            if m[0]==selected:
+                                p.circle(board_point(k,m[1]),5,GOLD)
         else:
             m,good=app._ac_answer
             p.text("JUGADA FETA",467,290,20,GOLD,"bold",maxw=200)
@@ -478,9 +537,14 @@ def process_academy(app,events):
             for k,r in zip(GAMES,game_rows()):
                 if contains(r,pos):app._ac_kind=k;return
             for mode,r in zip(("best","tactics"),MODES):
-                if contains(r,pos):
-                    app._ac_kind=getattr(app,"_ac_kind","chess");app._ac_mode=mode
-                    start_round(app);app.state="academy_round";return
+                if contains(r,pos):app._ac_mode=mode;return
+            for level,r in zip(DIFFICULTIES,LEVEL_ROWS):
+                if contains(r,pos):app._ac_difficulty=level;return
+            if contains(START,pos):
+                app._ac_kind=getattr(app,"_ac_kind","chess")
+                app._ac_mode=getattr(app,"_ac_mode","best")
+                app._ac_difficulty=getattr(app,"_ac_difficulty","medium")
+                start_round(app);app.state="academy_round";return
         elif contains(BUY,pos) and app._ac_answer:
             if app._ac_done:app.state="academy"
             else:next_question(app)

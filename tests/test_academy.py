@@ -11,8 +11,14 @@ s={"points":5000,"academy":a.normalize({},5000)}
 assert a.buy(s) and s["points"]==0 and s["academy"]["coach"]
 assert not a.buy(s) and s["points"]==0
 assert a.normalize(s["academy"],0)["unlocked"]
+assert tuple(a.DIFF_LABELS)==a.DIFFICULTIES
+assert [a.DIFF_LABELS[d] for d in a.DIFFICULTIES]==["Fàcil","Mitjà","Difícil","Impossible"]
 for k in a.GAMES:
-    g,r=a.exercise(k,"best",1248)
+    g,r=a.exercise(k,"best",1248,"medium")
+    for difficulty in ("easy","hard","impossible"):
+        candidate,ranking=a.exercise(k,"tactics",1248,difficulty)
+        assert ranking and all(m in a.legal(k,candidate) for m,_ in ranking), (k,difficulty)
+    assert a.turn_info(k,g)[0] in ("Blanques","Negres","Vermelles","Daurades")
     before=copy.deepcopy(g.snapshot())
     assert len(r)>=3 and all(m in a.legal(k,g) for m,_ in r),k
     ranked=a.rank(k,g,True)
