@@ -269,6 +269,11 @@ def submit(app,m):
         profile(k)["last_lesson"]=(review["detail"]+" "+review["advice"])[:360]
     notes=observe(k,g,m,ranked,profile(k))
     app._tr_notes=[n for n in notes if n]
+    if ranked:
+        title=review["title"].lower()
+        msg=(review["detail"]+" Prova "+ac.notation(k,review["best"])+".")[:180]
+        if "defensa" in title:profile(k)["last_defense"]=msg
+        elif "atac" in title:profile(k)["last_attack"]=msg
     ac.play(k,g,m);app._tr_last=m
     app._ac_selected=None;app._ac_pending=[];app._ac_rank=[];app._ac_notice=""
     ac.A["write_save"]()
@@ -348,7 +353,9 @@ def draw_report(app,p,mouse,session=False):
     if rec["last_defense"]:wrapped(p,rec["last_defense"],36,max(y+6,565),624,16,MUTED)
     msg={"attack":"L'entrenador reforçarà la teva capacitat d'atac.","defense":"L'entrenador crearà més amenaces per entrenar la defensa.","balanced":"L'entrenador equilibrarà atac i defensa mentre aprèn."}[focus]
     if session:
-        wrapped(p,msg,24,641,652,17,MUTED)
+        last=rec.get("last_lesson","")
+        if last:p.text("Últim consell: "+last,24,641,17,MUTED,maxw=652)
+        else:wrapped(p,msg,24,641,652,17,MUTED)
         ac.btn(p,REPORT_BACK,"Torna a l'entrenador",mouse)
         ac.btn(p,REPORT_PLAY,"Una altra partida",mouse,True,True)
     else:
@@ -384,6 +391,7 @@ def draw_lesson(app,p,mouse):
     ac.panel(p,(24,571,652,112),SIDE,LINE)
     p.text(L["title"],36,577,23,ac.GREEN if L["good"] else GOLD,"bold",maxw=624)
     wrapped(p,L["advice"] if best else L["detail"],36,610,624,20)
+    if not best:p.text("Prem Millor jugada per veure com millorar.",36,660,16,MUTED,maxw=624)
     ac.btn(p,REVIEW_OWN,"La teva jugada",mouse,True,not best)
     ac.btn(p,REVIEW_BEST,"Millor jugada",mouse,True,best)
     ac.btn(p,REVIEW_END,"Informe",mouse)
