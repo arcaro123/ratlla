@@ -748,6 +748,8 @@ def load_save():
     if raw and raw not in ("null", "None", "undefined"):
       loaded = json.loads(raw)
       data["points"] = int(loaded.get("points", 0))
+      from ratlla_academy import normalize as academy_normalize
+      data["academy"] = academy_normalize(loaded.get("academy"), data["points"])
       prefs = loaded.get("preferences_v7", {})
       if isinstance(prefs, dict):
         for k in ("sound", "motion"):
@@ -19346,6 +19348,9 @@ def draw_result(app):
     if i%2==0:pygame.draw.rect(SCREEN,(32,53,57),(panel.x+18,y-12,panel.w-36,24))
     guide_fit(line,(panel.centerx,y),FONT,_P_IVORY,panel.w-45)
   for rect,label in ((again,'Torna a jugar (R)'),(menu,'Menú (M)')):premium_button(rect,label,True,rect==again)
+
+import ratlla_academy as _academy
+_academy.install(globals())
 
 async def main():
   import traceback

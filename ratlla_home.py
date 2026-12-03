@@ -13,7 +13,7 @@ DESC={
  'shogi':('La tradició japonesa del tauler.','Captura, promociona i reutilitza les peces.'),
  'dino':('El repte és arribar més lluny.','Esquiva obstacles i supera els teus rècords.'),
  'mines':('Una decisió, un nou descobriment.','Explora les caselles i rescata els robots.')}
-NAV=[('library','Biblioteca'),('saves','Partides desades'),('shop','Botiga i col·lecció'),('achievements','Assoliments'),('settings','Configuració')]
+NAV=[('library','Biblioteca'),('saves','Partides desades'),('shop','Botiga i col·lecció'),('achievements','Assoliments'),('settings','Configuració'),('academy','Acadèmia')]
 IVORY=(229,223,211); GOLD=(184,149,96); MUTED=(165,184,179); DIM=(118,143,142); BG=(35,59,64); SIDE=(23,43,49); LINE=(72,101,104); PANEL=(38,65,70); ACTIVE=(51,79,85)
 ASSETS=os.path.join(os.path.dirname(os.path.abspath(__file__)),'assets','home')
 
@@ -58,7 +58,7 @@ def icon(p,key,x,y,c):
     elif key=='settings':
         for i,a in enumerate((5,14,9)):
             b=4+i*7; L((1,b),(20,b)); p.circle((x+a,y+b),3,SIDE,c,1)
-    elif key=='guide':
+    elif key in ('guide','academy'):
         R(2,2,17,17); L((10,3),(10,18)); L((5,7),(7,7)); L((13,7),(16,7))
     elif key=='profile':
         p.circle((x+10,y+6),4,None,c,2); p.line((x+3,y+18),(x+5,y+13),c,2); p.line((x+5,y+13),(x+15,y+13),c,2); p.line((x+15,y+13),(x+17,y+18),c,2)

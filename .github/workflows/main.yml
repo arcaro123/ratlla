@@ -22,7 +22,7 @@ jobs:
           python-version: '3.12'
       - name: Install Pygbag and FFmpeg
         run: |
-          python -m pip install pygbag==0.9.3
+          python -m pip install pygbag==0.9.3 pygame-ce
           command -v ffmpeg || (sudo apt-get update && sudo apt-get install -y ffmpeg)
       - name: Prepare web game
         shell: bash
@@ -41,6 +41,13 @@ jobs:
           sed -i 's/\.wav/\.ogg/g' "$stage/ratlla_audio.py"
           python -m py_compile "$stage"/*.py
           find "$stage" -type d -name __pycache__ -prune -exec rm -rf {} +
+      - name: Prova les activitats i l'entrenador
+        run: |
+          cp tests/test_academy.py "$RUNNER_TEMP/ratlla/test_academy.py"
+          cd "$RUNNER_TEMP/ratlla"
+          python test_academy.py
+          rm test_academy.py
+          find . -type d -name __pycache__ -prune -exec rm -rf {} +
       - name: Build with Pygbag
         run: |
           python -m pygbag --build --no_opt "$RUNNER_TEMP/ratlla"
