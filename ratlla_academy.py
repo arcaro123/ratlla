@@ -218,14 +218,14 @@ def btn(p,r,label,mouse,enabled=True,accent=False):
     from ratlla_home import contains
     x,y,w,h=r
     p.rect(r,GOLD if accent and enabled else ACTIVE if enabled and contains(r,mouse) else SIDE,GOLD if enabled else LINE)
-    p.text(label,x+w//2,y+(h-16)//2,15,SIDE if accent and enabled else IVORY if enabled else DIM,"bold",align="center",maxw=w-12)
+    p.text(label,x+w//2,y+(h-20)//2,19,SIDE if accent and enabled else IVORY if enabled else DIM,"bold",align="center",maxw=w-12)
 def painter():
     return PygamePainter(A["pygame"],A["SCREEN"])
 def base(p,title,sub):
     p.image("background.jpg",(0,0,700,750));p.rect((0,0,700,106),SIDE)
-    p.text("RATLLA  /  ACADÈMIA",24,15,12,GOLD,"bold")
-    p.text(title,24,39,32,IVORY,"serif",maxw=650)
-    p.text(sub,24,80,14,MUTED,maxw=650)
+    p.text("RATLLA  /  ACADÈMIA",24,12,16,GOLD,"bold")
+    p.text(title,24,35,36,IVORY,"serif",maxw=650)
+    p.text(sub,24,79,20,MUTED,maxw=650)
 def board(p,k,g,x=32,y=145,size=322):
     pg=A["pygame"]; surf=p.surface
     panel(p,(x-4,y-4,size+8,size+8),SIDE,GOLD)
@@ -240,7 +240,7 @@ def board(p,k,g,x=32,y=145,size=322):
             h=size//2-20-r*(size//7)
             xx=c+(b-1)*h;yy=cy+(a-1)*h
             v=g.board[(r,a,b)]
-            p.circle((xx,yy),10,IVORY if v=="W" else (51,85,96) if v else SIDE,GOLD,1)
+            p.circle((xx,yy),max(10,size//31),IVORY if v=="W" else (51,85,96) if v else SIDE,GOLD,1)
         return
     if k=="c4":
         cell=size//7
@@ -268,13 +268,100 @@ def board(p,k,g,x=32,y=145,size=322):
         if r==n-1:p.text(chr(97+c),xx+3,yy+cell-12,10,SIDE,"bold")
         if c==0:p.text(str(n-r),xx+2,yy+1,10,SIDE,"bold")
 
-BACK=(24,695,150,38)
+BACK=(24,695,235,42)
 BUY=(385,695,291,38)
 MODES=((24,593,318,72),(358,593,318,72))
 COACH=(248,8,194,33)
 CLOSE=(24,690,170,40)
 def game_rows():return [(24+(i%2)*330,210+(i//2)*115,318,102) for i in range(5)]
-def opts_rows(n):return [(375,160+i*60,300,51) for i in range(n)]
+ROUND_BOARD=(28,137,420)
+def board_point(k,i):
+    x,y,size=ROUND_BOARD
+    if k=="morris":
+        r,a,b=A["POINTS_CONFIG"][i]
+        h=size//2-20-r*(size//7)
+        return x+size//2+(b-1)*h,y+size//2+(a-1)*h
+    n=7 if k=="c4" else 8 if k=="chess" else 9
+    cell=size//n
+    if k=="c4":return x+i*cell+cell//2,y+28+cell//2
+    row,col=divmod(i,n)
+    return x+col*cell+cell//2,y+row*cell+cell//2
+
+def board_hit(k,pos):
+    x,y,size=ROUND_BOARD;px,py=pos
+    if k=="morris":
+        hits=[((px-u)**2+(py-v)**2,i) for i in range(24) for u,v in [board_point(k,i)]]
+        d,i=min(hits)
+        return i if d<=22**2 else None
+    n=7 if k=="c4" else 8 if k=="chess" else 9
+    cell=size//n
+    if k=="c4":
+        return (px-x)//cell if x<=px<x+7*cell and y<=py<y+28+6*cell else None
+    if x<=px<x+n*cell and y<=py<y+n*cell:
+        return ((py-y)//cell)*n+(px-x)//cell
+    return None
+
+def turn_info(k,g):
+    if k=="c4":
+        return ("Vermelles",(195,94,71)) if g.turn==1 else ("Daurades",GOLD)
+    if g.turn=="W":return "Blanques",IVORY
+    return ("Negres · blau fosc",(51,85,96)) if k=="morris" else ("Negres",(41,52,55))
+
+def hand_rows(app):
+    if app._ac_kind!="shogi":return []
+    g=app._ac_board
+    pieces=[a for a,count in g.hands[g.side].items() if count]
+    return [(-a,(467+(i%2)*101,385+(i//2)*40,96,36)) for i,a in enumerate(pieces)]
+
+def promotion_rows(app):
+    return [(m,(467,365+i*45,198,41)) for i,m in enumerate(getattr(app,"_ac_pending",[]))]
+
+def instruction(app):
+    k=app._ac_kind;g=app._ac_board
+    if k=="morris" and g.unplaced[g.turn]>0:return ("Col·loca una fitxa","en un punt buit.")
+    if k=="c4":return ("Toca la columna","on vols jugar.")
+    if k=="go":return ("Col·loca una pedra","en un punt buit.")
+    if getattr(app,"_ac_selected",None) is not None:return ("Tria la destinació","de la peça.")
+    return ("Selecciona una peça","i mou-la al tauler.")
+
+def select_source(app,source):
+    if any(isinstance(m,tuple) and m[0]==source for m,_ in app._ac_rank):
+        app._ac_selected=source;app._ac_notice=""
+    else:app._ac_notice="Peça no disponible."
+
+def choose_point(app,i):
+    if i is None or app._ac_answer is not None or getattr(app,"_ac_pending",[]):return
+    k=app._ac_kind;g=app._ac_board
+    moves=[m for m,_ in app._ac_rank]
+    if k in ("go","c4"):
+        if i in moves:answer(app,i)
+        else:app._ac_notice="Jugada no vàlida."
+        return
+    if k=="morris" and g.unplaced[g.turn]>0:
+        m=(None,i)
+        if m in moves:answer(app,m)
+        else:app._ac_notice="Punt ocupat."
+        return
+    src=getattr(app,"_ac_selected",None)
+    if src is not None:
+        candidates=[m for m in moves if m[0]==src and m[1]==i]
+        if len(candidates)==1:answer(app,candidates[0]);return
+        if candidates:app._ac_pending=candidates;app._ac_notice="";return
+    if src==i:app._ac_selected=None;app._ac_notice="";return
+    if any(m[0]==i for m in moves):select_source(app,i)
+    else:app._ac_notice="Jugada no vàlida."
+
+def mark_point(p,k,i,color):
+    if i is None or i<0:return
+    x,y=board_point(k,i)
+    if k=="morris":p.circle((x,y),17,None,color,3)
+    elif k=="c4":
+        x0,y0,size=ROUND_BOARD;cell=size//7
+        p.rect((x-cell//2+2,y0+24,cell-4,6*cell+4),None,color,3)
+    else:
+        cell=ROUND_BOARD[2]//(8 if k=="chess" else 9)
+        p.rect((x-cell//2+1,y-cell//2+1,cell-2,cell-2),None,color,3)
+
 def start_round(app):
     app._ac_seed=random.randrange(1<<30)
     app._ac_index=0;app._ac_score=0
@@ -282,16 +369,18 @@ def start_round(app):
 def next_question(app):
     app._ac_index+=1
     app._ac_board,app._ac_rank=exercise(app._ac_kind,app._ac_mode,app._ac_seed+app._ac_index)
-    options=[m for m,_ in app._ac_rank[:5]]
-    # Include weaker alternatives, not only the top five, if possible.
-    if len(app._ac_rank)>5:options[-1]=app._ac_rank[-1][0]
-    random.Random(app._ac_seed+app._ac_index*17).shuffle(options)
-    app._ac_options=options;app._ac_answer=None;app._ac_done=False
+    app._ac_answer=None;app._ac_done=False
+    app._ac_selected=None;app._ac_pending=[];app._ac_notice=""
+    app._ac_played_board=None
 
 def answer(app,m):
-    if app._ac_answer is not None:return
+    if app._ac_answer is not None or m not in dict(app._ac_rank):return
     top=app._ac_rank[0][1]
     value=dict(app._ac_rank)[m]
+    played=copy.deepcopy(app._ac_board)
+    play(app._ac_kind,played,m)
+    app._ac_played_board=played
+    app._ac_pending=[];app._ac_selected=None;app._ac_notice=""
     good=abs(value-top)<1e-6
     app._ac_answer=(m,good)
     app._ac_score+=int(good)
@@ -306,45 +395,68 @@ def draw_academy(app):
     if app.state=="academy":
         base(p,"Acadèmia","Entrena amb posicions reals i un entrenador personal.")
         panel(p,(24,120,652,76),SIDE,GOLD)
-        p.text("ACTIVITATS  /  "+("DESBLOQUEJADES" if pr["unlocked"] else "1.000 PUNTS"),38,132,15,GOLD,"bold")
-        p.text("5 posicions per sessió · 2 tipus d'exercici per joc",38,157,14,IVORY,maxw=620)
+        p.text("ACTIVITATS  /  "+("DESBLOQUEJADES" if pr["unlocked"] else "1.000 PUNTS"),38,128,19,GOLD,"bold")
+        p.text("5 posicions per sessió · 2 tipus d'exercici per joc",38,154,18,IVORY,maxw=620)
         if not pr["unlocked"]:
             p.rect((38,180,620,6),LINE);p.rect((38,180,int(620*min(1,max(0,pts/UNLOCK))),6),GOLD)
         for k,r in zip(GAMES,game_rows()):
             x,y,w,h=r;panel(p,r,ACTIVE if getattr(app,"_ac_kind","chess")==k else PANEL)
             p.image(k+"_card.jpg",(x+4,y+4,115,h-8))
-            p.text(LABELS[k],x+130,y+13,23,IVORY,"serif",maxw=179)
+            p.text(LABELS[k],x+130,y+10,27,IVORY,"serif",maxw=179)
             recs=[pr["sessions"].get(k+":"+m,{}).get("best",0) for m in ("best","tactics")]
-            p.text("Millor marca: "+str(max(recs))+"/5",x+130,y+48,13,MUTED,maxw=176)
-            p.text("Selecciona" if pr["unlocked"] else "Bloquejat",x+130,y+73,12,GOLD,maxw=176)
+            p.text("Millor marca: "+str(max(recs))+"/5",x+130,y+47,17,MUTED,maxw=176)
+            p.text("Selecciona" if pr["unlocked"] else "Bloquejat",x+130,y+72,16,GOLD,maxw=176)
         for r,l in zip(MODES,("Les 5 millors jugades","Tàctica i defensa")):btn(p,r,l,mouse,pr["unlocked"])
         btn(p,BACK,"Biblioteca",mouse)
         btn(p,BUY,"Entrenador adquirit" if pr["coach"] else "Entrenador · 5.000 pts",mouse,not pr["coach"] and pts>=PRICE,True)
-        p.text(getattr(app,"_ac_message","Compra única · ajuda en partides contra el bot"),24,670,12,MUTED,maxw=650)
+        p.text(getattr(app,"_ac_message","Compra única · ajuda en partides contra el bot"),24,668,16,MUTED,maxw=650)
     else:
         k=app._ac_kind;g=app._ac_board
-        base(p,LABELS[k]+" · "+str(app._ac_index)+"/5","Troba la millor jugada segons el motor. Torn: "+str(g.turn))
-        board(p,k,g)
-        p.text("TRIA LA JUGADA",375,130,13,GOLD,"bold")
-        for r,m in zip(opts_rows(len(app._ac_options)),app._ac_options):
-            answered=app._ac_answer is not None
-            btn(p,r,notation(k,m),mouse,not answered,answered and m==app._ac_rank[0][0])
-        panel(p,(24,490,652,184),SIDE)
-        if app._ac_answer:
-            m,good=app._ac_answer
-            p.text("Molt bé!" if good else "Revisa aquesta posició",38,502,22,GREEN if good else RED,"bold")
-            best,sc=app._ac_rank[0]
-            p.text("Millor jugada: "+notation(k,best),38,536,17,GOLD,"bold",maxw=625)
-            p.text(reason(k,g,best,sc),38,568,15,IVORY,maxw=625)
-            p.text("Resultat: "+str(app._ac_score)+"/"+str(app._ac_index),38,603,16,MUTED)
-            if pr["coach"]:
-                p.text("Altres opcions: "+", ".join(notation(k,m) for m,_ in app._ac_rank[1:3]),38,635,13,MUTED,maxw=625)
+        base(p,LABELS[k]+" · "+str(app._ac_index)+"/5","Troba la millor jugada sobre el tauler.")
+        answered=app._ac_answer is not None
+        displayed=getattr(app,"_ac_played_board",None) if answered else None
+        board(p,k,displayed if displayed is not None else g,*ROUND_BOARD)
+        panel(p,(458,133,218,429),SIDE,GOLD)
+        name,color=turn_info(k,g)
+        p.text("EL TEU COLOR",467,148,19,GOLD,"bold",maxw=200)
+        p.circle((567,207),22,color,GOLD,2)
+        p.text(name,567,239,24,IVORY,"bold",align="center",maxw=201)
+        if not answered:
+            pending=getattr(app,"_ac_pending",[])
+            lines=("Tria la promoció","de la peça.") if pending else instruction(app)
+            for i,line in enumerate(lines):p.text(line,467,285+i*27,21,IVORY,"bold",maxw=200)
+            if pending:
+                for m,r in promotion_rows(app):
+                    label=("Promociona" if m[2] else "No promocionis") if k=="shogi" else {2:"Cavall",3:"Alfil",4:"Torre",5:"Reina"}.get(m[2],str(m[2]))
+                    btn(p,r,label,mouse)
+            else:
+                hands=hand_rows(app)
+                if hands:p.text("Peces a la mà",467,350,18,GOLD,"bold")
+                for source,r in hands:
+                    label=A["SH_NAMES"][-source]+" ×"+str(g.hands[g.side][-source])
+                    btn(p,r,label,mouse,True,source==getattr(app,"_ac_selected",None))
+                notice=getattr(app,"_ac_notice","")
+                if notice:p.text(notice,467,330,17,RED,"bold",maxw=200)
+                selected=getattr(app,"_ac_selected",None)
+                if selected is not None:mark_point(p,k,selected,GOLD)
         else:
-            p.text("Observa el tauler abans de respondre.",38,510,19,IVORY,"serif")
-            p.text("Les jugades empatades en la valoració també són correctes.",38,545,14,MUTED,maxw=625)
-            p.text("Entrenament sense gastar punts ni modificar les partides.",38,575,14,MUTED,maxw=625)
+            m,good=app._ac_answer
+            p.text("JUGADA FETA",467,290,20,GOLD,"bold",maxw=200)
+            p.text("Correcta" if good else "Incorrecta",467,323,25,GREEN if good else RED,"bold",maxw=200)
+            mark_point(p,k,m if k in ("go","c4") else m[1],GREEN if good else RED)
+        panel(p,(24,571,652,112),SIDE)
+        if answered:
+            m,good=app._ac_answer
+            best,sc=app._ac_rank[0]
+            p.text("Molt bé!" if good else "Revisa la jugada",36,577,24,GREEN if good else RED,"bold")
+            p.text(str(app._ac_score)+"/"+str(app._ac_index),661,580,22,IVORY,"bold",align="right")
+            p.text("Millor jugada: "+notation(k,best),36,612,20,GOLD,"bold",maxw=624)
+            p.text(reason(k,g,best,sc),36,647,18,IVORY,maxw=624)
+        else:
+            p.text("Fes la jugada directament al tauler.",36,585,24,IVORY,"bold",maxw=624)
+            p.text("Les jugades empatades també són correctes.",36,627,19,MUTED,maxw=624)
         btn(p,BACK,"Torna a l'acadèmia",mouse)
-        btn(p,BUY,"Acabar" if app._ac_done else "Següent",mouse,app._ac_answer is not None,True)
+        btn(p,BUY,"Acabar" if app._ac_done else "Següent",mouse,answered,True)
 
 def process_academy(app,events):
     pg=A["pygame"];from ratlla_home import contains
@@ -374,8 +486,13 @@ def process_academy(app,events):
             else:next_question(app)
             return
         elif app._ac_answer is None:
-            for r,m in zip(opts_rows(len(app._ac_options)),app._ac_options):
-                if contains(r,pos):answer(app,m);return
+            if getattr(app,"_ac_pending",[]):
+                for m,r in promotion_rows(app):
+                    if contains(r,pos):answer(app,m);return
+                continue
+            for source,r in hand_rows(app):
+                if contains(r,pos):select_source(app,source);return
+            choose_point(app,board_hit(app._ac_kind,pos));return
 
 def coach_ok(app):
     g=app.game
