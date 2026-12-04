@@ -814,3 +814,5 @@ def install(namespace):
         return old_bot(app)
     App.process=process;App.draw=draw;App.update=update;App.bot_step=bot
     install_stratego(namespace)
+    from ratlla_loading import install as install_loading
+    install_loading(namespace)

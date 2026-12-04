@@ -22,7 +22,7 @@ jobs:
           python-version: '3.12'
       - name: Install Pygbag and FFmpeg
         run: |
-          python -m pip install pygbag==0.9.3 pygame-ce
+          python -m pip install pygbag==0.9.3 pygame-ce Pillow
           command -v ffmpeg || (sudo apt-get update && sudo apt-get install -y ffmpeg)
       - name: Prepare web game
         shell: bash
@@ -33,6 +33,9 @@ jobs:
           test -s main.py
           cp main.py ratlla_*.py "$stage/"
           cp -R assets "$stage/"
+          curl --fail --location --retry 3 --connect-timeout 15 --max-time 60 --user-agent 'RATLLA-build/1.0 (board game artwork; GitHub Actions)' 'https://upload.wikimedia.org/wikipedia/commons/8/8b/WP_20150707_17_22_02_Pro_%282%29.jpg' -o "$RUNNER_TEMP/stratego-source.jpg"
+          python tools/prepare_stratego_art.py "$RUNNER_TEMP/stratego-source.jpg" "$stage/assets/home"
+          cp STRATEGO_ART.md "$stage/assets/home/STRATEGO_ART.md"
           find "$stage" -type d -name __pycache__ -prune -exec rm -rf {} +
           while IFS= read -r -d '' file; do
             ffmpeg -nostdin -loglevel error -y -i "$file" -c:a libvorbis -q:a 5 "${file%.*}.ogg"
@@ -122,6 +125,8 @@ jobs:
                   html = html.replace(old, new)
           path.write_text(html, encoding="utf-8")
           PY
+          python tools/patch_web_loader.py "$RUNNER_TEMP/ratlla/build/web/index.html" "$RUNNER_TEMP/ratlla/assets"
+          cp STRATEGO_ART.md "$RUNNER_TEMP/ratlla/build/web/STRATEGO_ART.md"
       - name: Deploy to GitHub Pages
         uses: peaceiris/actions-gh-pages@v4
         with:

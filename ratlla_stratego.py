@@ -167,7 +167,8 @@ def draw(app):
     state=app.state
     if state=="stratego_menu":
         base(p,"Stratego","Descobreix les fitxes ocultes i captura la bandera.")
-        home.stratego_art(p,(24,125,652,126))
+        p.image("stratego_hero.jpg",(24,125,652,126))
+        p.text("Foto: AWFly · CC BY-SA 4.0 · retall",666,235,11,home.IVORY,align="right")
         p.text("DIFICULTAT DEL RIVAL",24,252,18,home.GOLD,"bold")
         for r,l,k in zip(LEVEL_RECTS,LEVEL_NAMES,LEVELS):btn(p,r,l,mouse,app._st_level==k)
         desc={"easy":"Moviments senzills i exploració.","medium":"Prioritza captures i avanç.","hard":"Valora les amenaces i protegeix peces.","impossible":"Màxima avaluació de rangs coneguts i probabilitats."}

@@ -87,7 +87,7 @@ def render(p,selected,points,slots,achievements,slot,mouse=(-1,-1),hover=None,pr
     p.rect((858,33,190,45),SIDE,LINE); p.circle((878,55),9,None,GOLD,2); p.circle((878,55),5,None,GOLD,1); p.text(f'{points:,}'.replace(',','.')+' PTS',1035,45,19,GOLD,'bold',align='right',maxw=140)
     p.line((240,94),(1048,94),LINE,1)
     # Hero: artwork is an independent crop; text and controls remain live.
-    p.rect((240,108,808,282),BG); (stratego_art(p,(538,113,505,272)) if selected=='stratego' else p.image(selected+'_hero.jpg',(538,113,505,272))); p.rect((240,108,808,282),None,GOLD,1)
+    p.rect((240,108,808,282),BG); p.image(selected+'_hero.jpg',(538,113,505,272)); p.rect((240,108,808,282),None,GOLD,1)
     p.rect((240,108,4,282),GOLD)
     p.text('JOC DESTACAT  /  '+('ESTRATÈGIA' if selected in GAMES[:6] else 'ARCADE'),258,127,12,GOLD,'bold',maxw=276)
     p.text(TITLES[selected],258,155,40,IVORY,'serif',maxw=288)
@@ -101,7 +101,7 @@ def render(p,selected,points,slots,achievements,slot,mouse=(-1,-1),hover=None,pr
     def game_card(k):
         x,y,w,h=rs[k]; t=intensity(k); chosen=k==selected; edge=GOLD if chosen else mix(LINE,GOLD,t)
         p.rect((x,y,w,h),mix(SIDE,ACTIVE,t*.55))
-        (stratego_art(p,(x+3,y+3,123,h-6)) if k=='stratego' else p.image(k+'_card.jpg',(x+3,y+3,123,h-6)))
+        p.image(k+'_card.jpg',(x+3,y+3,123,h-6))
         p.rect((x,y,w,h),None,edge,2 if chosen else 1)
         p.text('ESTRATÈGIA' if k in GAMES[:6] else 'ARCADE',x+137,y+14,10,GOLD,'bold',maxw=114)
         p.text(TITLES[k],x+137,y+33,22,IVORY,'serif',maxw=114)
@@ -110,6 +110,7 @@ def render(p,selected,points,slots,achievements,slot,mouse=(-1,-1),hover=None,pr
     p.text('ARCADE',240,654,12,GOLD,'bold'); p.text('02 JOCS',1048,654,11,MUTED,'bold',align='right')
     for k in GAMES[6:]: game_card(k)
     p.line((240,794),(1048,794),LINE,1); p.text('Selecciona un joc · Retorn per jugar',240,810,13,MUTED); p.text(f'{slots} partides desades  /  {achievements} assoliments',1048,810,13,MUTED,align='right',maxw=390)
+    if selected=='stratego':p.text('Foto: AWFly · CC BY-SA 4.0 · retall',1045,377,10,IVORY,align='right')
 
 def stratego_art(p,r):
     x,y,w,h=r
