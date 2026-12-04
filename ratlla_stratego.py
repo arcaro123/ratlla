@@ -155,7 +155,8 @@ def btn(p,r,label,mouse,active=False,enabled=True):
     p.rect(r,home.GOLD if active and enabled else home.ACTIVE if enabled and home.contains(r,mouse) else home.SIDE,home.GOLD if enabled else home.LINE)
     p.text(label,r[0]+r[2]//2,r[1]+(r[3]-20)//2,19,home.SIDE if active and enabled else home.IVORY if enabled else home.DIM,"bold",align="center",maxw=r[2]-10)
 def base(p,title,sub):
-    p.image("background.jpg",(0,0,700,750));p.rect((0,0,700,105),home.SIDE)
+    p.image("stratego_background.jpg",(0,0,700,750));p.rect((0,0,700,105),(19,35,39))
+    p.line((24,104),(676,104),home.GOLD,1)
     p.text("RATLLA / ESTRATÈGIA",24,12,16,home.GOLD,"bold")
     p.text(title,24,35,36,home.IVORY,"serif",maxw=652);p.text(sub,24,79,19,home.MUTED,maxw=652)
 def setup(app):
@@ -163,10 +164,15 @@ def setup(app):
 def menu(app):
     app._st_level=getattr(app,"_st_level","medium");app.state="stratego_menu"
 def draw(app):
-    N["select_screen"](False);p=home.PygamePainter(N["pygame"],N["SCREEN"]);mouse=N["mouse_pos"]()
+    N["select_screen"](False)
+    p=getattr(app,"_st_painter",None)
+    if p is None or p.surface is not N["SCREEN"]:
+        p=app._st_painter=home.PygamePainter(N["pygame"],N["SCREEN"])
+    mouse=N["mouse_pos"]()
     state=app.state
     if state=="stratego_menu":
         base(p,"Stratego","Descobreix les fitxes ocultes i captura la bandera.")
+        p.rect((20,121,660,134),(14,27,30),home.GOLD,1)
         p.image("stratego_hero.jpg",(24,125,652,126))
         p.text("Foto: AWFly · CC BY-SA 4.0 · retall",666,235,11,home.IVORY,align="right")
         p.text("DIFICULTAT DEL RIVAL",24,252,18,home.GOLD,"bold")
@@ -185,27 +191,44 @@ def draw(app):
     title="Prepara la formació" if setup_mode else "Partida finalitzada" if result else "Stratego"
     base(p,title,"Intercanvia dues fitxes blaves." if setup_mode else "Tu: blau · Rival: vermell · "+LEVEL_NAMES[LEVELS.index(app._st_level)])
     targets=g.legal_from(selected,HUMAN) if selected is not None and not setup_mode else []
+    # Brushed-brass frame with coordinates. The textured board is cached
+    # once and remains aligned to the original click geometry.
+    bx,by,cs=BOARD
+    p.rect((bx-7,by-7,10*cs+14,10*cs+14),(16,28,30),home.GOLD,2)
+    p.rect((bx-3,by-3,10*cs+6,10*cs+6),(50,59,48),home.LINE,1)
+    p.image("stratego_board.jpg",(bx,by,10*cs,10*cs))
+    for j in range(10):
+        p.text(chr(65+j),bx+j*cs+cs//2,by-17,12,home.MUTED,"bold",align="center")
+        p.text(str(10-j),bx-12,by+j*cs+15,12,home.MUTED,align="center")
     for r in range(10):
         for c in range(10):
             q=(r,c);x,y,w,h=cell(q)
-            p.rect((x,y,w,h),(43,81,109) if q in LAKES else (96,123,98) if (r+c)%2 else (81,109,88),home.SIDE)
-            if q in LAKES:p.text("≈",x+22,y+10,22,home.MUTED,align="center")
             piece=g.board.get(q)
             if piece and not (setup_mode and piece[0]==BOT):
                 side,rank=piece;shown=side==HUMAN or q in g.revealed or result
-                p.rect((x+4,y+4,w-8,h-8),BLUE if side==HUMAN else RED,home.GOLD)
-                p.text(SYMBOLS.get(rank,str(rank)) if shown else "?",x+w//2,y+7,25,home.IVORY,"bold",align="center")
+                pg=p.pg
+                face=BLUE if side==HUMAN else RED
+                dark=home.mix(face,(12,20,24),.46)
+                light=home.mix(face,(237,216,169),.22)
+                pg.draw.rect(p.surface,(19,31,31),(x+5,y+7,w-9,h-9),border_radius=5)
+                pg.draw.rect(p.surface,dark,(x+4,y+3,w-9,h-9),border_radius=5)
+                pg.draw.rect(p.surface,face,(x+6,y+5,w-13,h-13),border_radius=4)
+                p.line((x+9,y+7),(x+w-11,y+7),light,2)
+                pg.draw.rect(p.surface,home.mix(face,home.GOLD,.55),(x+4,y+3,w-9,h-9),1,border_radius=5)
+                p.text(SYMBOLS.get(rank,str(rank)) if shown else "?",x+w//2,y+8,24,home.IVORY,"bold",align="center")
             if q in targets:p.circle((x+w//2,y+h//2),7,GREEN)
             if q==selected:p.rect((x+1,y+1,w-2,h-2),None,home.GOLD,3)
             if g.last and q==g.last[1]:p.rect((x+2,y+2,w-4,h-4),None,home.IVORY,2)
-    p.rect((487,126,189,450),home.SIDE,home.GOLD)
+    p.rect((487,126,189,450),(19,35,39),home.GOLD)
+    p.line((498,163),(664,163),home.LINE,1)
     p.text("LES TEVES FITXES",498,139,17,home.GOLD,"bold",maxw=167)
     for i,rank in enumerate((10,9,8,7,6,5,4,3,2,1,11,0)):
         label=SYMBOLS.get(rank,str(rank))+" · "+NAMES[rank]
         remaining=COUNTS[rank]-g.captured[HUMAN][rank]
         p.text(label,498,172+i*29,17,home.IVORY,maxw=135)
         p.text(str(remaining),661,172+i*29,16,home.MUTED,align="right")
-    p.rect((24,588,652,95),home.SIDE,home.LINE)
+    p.rect((24,588,652,95),(19,35,39),home.GOLD)
+    p.rect((24,588,3,95),home.GOLD)
     if result:
         message="Has guanyat!" if g.winner==HUMAN else "El rival ha guanyat" if g.winner==BOT else "Taules"
         p.text(message,36,598,26,GREEN if g.winner==HUMAN else home.GOLD,"bold")
