@@ -31,7 +31,7 @@ window.ratllaNetRequest=async function(url,payload){
  try{
  // text/plain JSON is a CORS-simple request: cold Render instances can
  // fail OPTIONS preflight before the application has started.
- const options=payload===null?{method:"GET",cache:"no-store",signal:ctl.signal}:{method:"POST",headers:{"Content-Type":"text/plain;charset=UTF-8"},body:payload,signal:ctl.signal};
+ const options=url.endsWith("/health")?{method:"GET",cache:"no-store",signal:ctl.signal}:{method:"POST",headers:{"Content-Type":"text/plain;charset=UTF-8"},body:payload,signal:ctl.signal};
  const res=await fetch(url,options);
  const raw=await res.text();
  try{result=JSON.parse(raw)}catch(e){
@@ -52,7 +52,7 @@ def request(app,action,extra=None):
     app._on_error=""
     N["js"].window.ratllaNetReply=""
     # The health endpoint is a GET, unlike room operations.
-    N["js"].window.ratllaNetRequest(URL+action,None if action=="health" else json.dumps(data,ensure_ascii=True))
+    N["js"].window.ratllaNetRequest(URL+action,"" if action=="health" else json.dumps(data,ensure_ascii=True))
 def open_lobby(app,k):
     if not N["HAS_JS"]:return
     bridge()
