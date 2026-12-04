@@ -16,7 +16,7 @@ LEVEL_NAMES=("Fàcil","Mitjà","Difícil","Impossible")
 DIRS=((1,0),(-1,0),(0,1),(0,-1))
 HUMAN=1
 BOT=2
-STATES=("stratego_menu","stratego_setup","stratego_play","stratego_result","stratego_guide")
+STATES=("stratego_menu","stratego_diff","stratego_setup","stratego_play","stratego_result","stratego_guide")
 BACK=(24,695,180,40)
 AUTO=(220,695,210,40)
 START=(446,695,230,40)
@@ -161,6 +161,9 @@ def base(p,title,sub):
     p.text(title,24,35,36,home.IVORY,"serif",maxw=652);p.text(sub,24,79,19,home.MUTED,maxw=652)
 def setup(app):
     app._st_game=Game();app._st_selected=None;app._st_due=0;app.state="stratego_setup"
+def mode_options():
+    return [("local","JUGAR EN LOCAL","No disponible en aquest joc de rangs ocults",False),("bot","CONTRA L'ORDINADOR","Tria la dificultat del rival",True),("online","JUGAR EN LÍNIA","Crea una sala privada o entra amb un codi",bool(N["HAS_JS"])),("guide","COM ES JUGA","Regles i demostració",True)]
+
 def menu(app):
     app._st_level=getattr(app,"_st_level","medium");app.state="stratego_menu"
 def draw(app):
@@ -170,18 +173,15 @@ def draw(app):
         p=app._st_painter=home.PygamePainter(N["pygame"],N["SCREEN"])
     mouse=N["mouse_pos"]()
     state=app.state
-    if state=="stratego_menu":
-        base(p,"Stratego","Descobreix les fitxes ocultes i captura la bandera.")
-        p.rect((20,121,660,134),(14,27,30),home.GOLD,1)
-        p.image("stratego_hero.jpg",(24,125,652,126))
-        p.text("Foto: AWFly · CC BY-SA 4.0 · retall",666,235,11,home.IVORY,align="right")
-        p.text("DIFICULTAT DEL RIVAL",24,252,18,home.GOLD,"bold")
-        for r,l,k in zip(LEVEL_RECTS,LEVEL_NAMES,LEVELS):btn(p,r,l,mouse,app._st_level==k)
-        desc={"easy":"Moviments senzills i exploració.","medium":"Prioritza captures i avanç.","hard":"Valora les amenaces i protegeix peces.","impossible":"Màxima avaluació de rangs coneguts i probabilitats."}
-        p.text(desc[app._st_level],24,340,19,home.IVORY,maxw=652)
-        for i,line in enumerate(("40 fitxes per jugador · 10 × 10","Rangs del rival ocults fins a ser revelats.","Prepara la teva formació abans de començar.","El bot no coneix els teus rangs ocults.")):
-            p.text(line,24,393+i*31,22,home.MUTED,maxw=652)
-        btn(p,MENU_PLAY,"Nova partida contra el bot",mouse,True);btn(p,MENU_GUIDE,"Com es juga",mouse);btn(p,BACK,"Biblioteca",mouse);return
+    if state in ("stratego_menu","stratego_diff"):
+        import ratlla_secondary as secondary
+        if state=="stratego_menu":
+            opts=mode_options();title="Stratego";sub="Tria el mode de joc";screen="modes"
+        else:
+            opts=[(k,name.upper(),desc,True) for k,name,desc in zip(LEVELS,LEVEL_NAMES,("Exploració i moviments senzills","Prioritza captures i avanç","Anticipa amenaces i protegeix peces","Màxima força del motor local"))]
+            title="Dificultat";sub="Com de fort vols el bot?";screen="diff"
+        secondary.render(p,screen,"stratego",title,sub,opts,"Tria una opció",N["SAVE"]["points"],N["UNLOCK_POINTS"],mouse,N["pygame"].mouse.get_pressed()[0])
+        return
     if state=="stratego_guide":
         base(p,"Regles de Stratego","Captura la bandera del rival o deixa'l sense moviments.")
         for i,line in enumerate(("Cada jugador col·loca 40 fitxes en les quatre files pròpies.","Les fitxes mòbils avancen una casella en vertical o horitzontal.","L'explorador (2) pot avançar diverses caselles en línia recta.","Les zones d'aigua no es poden travessar.","En un enfrontament, el rang superior guanya; iguals s'eliminen.","El miner (3) supera la bomba; altres fitxes hi perden.","L'espia (1) supera el mariscal (10) si l'espia inicia el duel.","Bandera i bomba no es mouen. Capturar la bandera guanya.","A RATLLA, tres repeticions o 600 moviments donen taules.")):
@@ -251,11 +251,17 @@ def process(app,events):
         if e.type!=pg.MOUSEBUTTONDOWN or e.button!=1:continue
         pos=e.pos;state=app.state
         if home.contains(BACK,pos):app.state="main" if state=="stratego_menu" else "stratego_menu";return
-        if state=="stratego_menu":
-            for k,r in zip(LEVELS,LEVEL_RECTS):
-                if home.contains(r,pos):app._st_level=k;return
-            if home.contains(MENU_PLAY,pos):setup(app);return
-            if home.contains(MENU_GUIDE,pos):app.state="stratego_guide";return
+        if state in ("stratego_menu","stratego_diff"):
+            import ratlla_secondary as secondary
+            if home.contains(secondary.BACK,pos):app.state="main" if state=="stratego_menu" else "stratego_menu";return
+            for i,r in enumerate(secondary.rects(4)):
+                if not home.contains(r,pos):continue
+                if state=="stratego_diff":app._st_level=LEVELS[i];setup(app);return
+                if i==1:app.state="stratego_diff";return
+                if i==2 and N["HAS_JS"]:
+                    from ratlla_online import open_lobby
+                    open_lobby(app,"stratego");return
+                if i==3:app.state="stratego_guide";return
         elif state=="stratego_setup":
             if home.contains(AUTO,pos):app._st_game.reset_army(HUMAN);app._st_selected=None;return
             if home.contains(START,pos):

@@ -816,3 +816,5 @@ def install(namespace):
     install_stratego(namespace)
     from ratlla_loading import install as install_loading
     install_loading(namespace)
+    from ratlla_online import install as install_online
+    install_online(namespace)
