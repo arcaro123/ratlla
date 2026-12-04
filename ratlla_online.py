@@ -21,13 +21,16 @@ CODE_DELETE=(420,454,156,40)
 HEX="0123456789ABCDEF"
 CODE_KEYS=[(124+(i%8)*57,338+(i//8)*53,51,46) for i in range(16)]
 def bridge():
-    N["js"].window.eval("""
+    script="""
 window.ratllaNetReply="";
 window.ratllaNetGeneration=(window.ratllaNetGeneration||0)+1;
 window.ratllaNetRequest=async function(url,payload){
  const id=++window.ratllaNetGeneration;
- const ctl=new AbortController();const timeout=setTimeout(()=>ctl.abort(),105000);
+ const health=url.endsWith("/health");
+ const deadline=Date.now()+100000;
  let result;
+ do{
+ const ctl=new AbortController();const timeout=setTimeout(()=>ctl.abort(),health?18000:90000);
  try{
  // text/plain JSON is a CORS-simple request: cold Render instances can
  // fail OPTIONS preflight before the application has started.
@@ -35,14 +38,19 @@ window.ratllaNetRequest=async function(url,payload){
  const res=await fetch(url,options);
  const raw=await res.text();
  try{result=JSON.parse(raw)}catch(e){
-   result={error:res.status===404?"Render encara no té activa la ruta de RATLLA. Revisa el desplegament de Corona Cega.":res.status===502||res.status===503?"El servidor s'està iniciant. Torna a provar.":"El servidor ha retornat una resposta incorrecta (HTTP "+res.status+")."};
+   result={retryable:res.status===502||res.status===503||res.status===504||res.status===200,error:res.status===404?"Render encara no té activa la ruta de RATLLA. Revisa el desplegament de Corona Cega.":res.status===502||res.status===503?"El servidor s'està iniciant. Torna a provar.":"El servidor ha retornat una resposta incorrecta (HTTP "+res.status+")."};
  }
  if(!res.ok&&!result.error)result={error:"Error del servidor (HTTP "+res.status+")."};
- }catch(e){result={error:e.name==="AbortError"?"El servidor no ha respost. Torna a provar la connexió.":"No hi ha connexió amb Render. Comprova la xarxa o el desplegament."}}
+ }catch(e){result={retryable:true,error:e.name==="AbortError"?"El servidor no ha respost. Torna a provar la connexió.":"No hi ha connexió amb Render. Comprova la xarxa o el desplegament."}}
  finally{clearTimeout(timeout)}
- if(id===window.ratllaNetGeneration)window.ratllaNetReply=JSON.stringify(result);
+ if(!health||!result.retryable||Date.now()>=deadline||id!==window.ratllaNetGeneration)break;
+ await new Promise(resolve=>setTimeout(resolve,3000));
+ }while(Date.now()<deadline&&id===window.ratllaNetGeneration);
+ if(id===window.ratllaNetGeneration)window.ratllaNetReply=JSON.stringify(result).replace(/[^ -~]/g,c=>String.fromCharCode(92)+"u"+c.charCodeAt(0).toString(16).padStart(4,"0"));
 };
-""")
+"""
+    # The browser bridge can misinterpret UTF-8; keep transport ASCII.
+    N["js"].window.eval(script.encode("ascii","backslashreplace").decode("ascii"))
 def request(app,action,extra=None):
     if app._on_pending:return
     data={"kind":app._on_kind,"code":app._on_code,"token":app._on_token}
@@ -134,7 +142,9 @@ def update(app):
                 else:
                     receive(app,data)
                     if data.get("token"):app._on_health="ready"
-            except (ValueError,TypeError,KeyError,AttributeError,IndexError):app._on_error="Resposta del servidor incorrecta."
+            except (ValueError,TypeError,KeyError,AttributeError,IndexError):
+                app._on_error="Resposta del servidor incorrecta."
+                if action=="health":app._on_health="error"
             app._on_next=time.monotonic()+.8
     elif app._on_token and not getattr(app,"_on_invalid",False) and time.monotonic()>=app._on_next and not (app._on_state or {}).get("closed"):
         request(app,"state")
@@ -193,7 +203,7 @@ def draw(app):
         import ratlla_training as tr
         p.circle((34,565),5,ac.RED if app._on_error else ac.GREEN if app._on_health=="ready" and not pending else home.GOLD)
         tr.wrapped(p,status,48,553,620,18,ac.RED if app._on_error else home.IVORY)
-        if pending and time.monotonic()-app._on_started>5:p.text("El servidor gratuït pot necessitar més temps per iniciar-se.",350,600,15,home.MUTED,align="center",maxw=652)
+        if pending and time.monotonic()-app._on_started>5:p.text("Reintentant la connexió mentre Render s’inicia…",350,600,15,home.MUTED,align="center",maxw=652)
         if app._on_health=="error" and not pending and not app._on_token:ac.btn(p,CHECK,"Torna a comprovar",mouse,True,True)
         ac.btn(p,BACK,"Enrere",mouse)
         if app._on_code_open:draw_code(app,p,mouse)
