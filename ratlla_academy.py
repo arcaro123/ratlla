@@ -757,6 +757,7 @@ def install(namespace):
     from ratlla_training import draw_training, process_training, update_training
     from ratlla_bots import install as install_bots
     from ratlla_replay import install as install_replay, draw_replay, process_replay, update_replay, STATES
+    from ratlla_stratego import install as install_stratego
     global A
     A=namespace
     install_bots(namespace)
@@ -812,3 +813,4 @@ def install(namespace):
         if getattr(app,"_ac_coach_open",False):return
         return old_bot(app)
     App.process=process;App.draw=draw;App.update=update;App.bot_step=bot
+    install_stratego(namespace)

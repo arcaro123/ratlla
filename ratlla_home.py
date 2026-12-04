@@ -3,14 +3,15 @@ import os
 from datetime import datetime
 
 SIZE=(1080,850)
-GAMES=('morris','c4','chess','go','shogi','dino','mines')
-TITLES=dict(morris='Tres en ratlla',c4='4 en ratlla',chess='Escacs',go='Go',shogi='Shogi',dino='Dino Run',mines='Buscamines')
+GAMES=('morris','c4','chess','go','shogi','stratego','dino','mines')
+TITLES=dict(morris='Tres en ratlla',c4='4 en ratlla',chess='Escacs',go='Go',shogi='Shogi',stratego='Stratego',dino='Dino Run',mines='Buscamines')
 DESC={
  'morris':('Domina els tres quadrats.','Planifica cada fitxa i anticipa el rival.'),
  'c4':('Una línia pot decidir-ho tot.','Connecta quatre fitxes abans que el rival.'),
  'chess':('Cada moviment compta.','Domina el tauler, anticipa el rival','i converteix l’estratègia en victòria.'),
  'go':('Construeix el teu territori.','Envolta les pedres rivals i controla l’espai.'),
  'shogi':('La tradició japonesa del tauler.','Captura, promociona i reutilitza les peces.'),
+ 'stratego':('Descobreix les peces ocultes.','Protegeix la bandera i anticipa el rival.'),
  'dino':('El repte és arribar més lluny.','Esquiva obstacles i supera els teus rècords.'),
  'mines':('Una decisió, un nou descobriment.','Explora les caselles i rescata els robots.')}
 NAV=[('library','Biblioteca'),('saves','Partides desades'),('shop','Botiga i col·lecció'),('achievements','Assoliments'),('settings','Configuració'),('academy','Acadèmia')]
@@ -20,7 +21,7 @@ ASSETS=os.path.join(os.path.dirname(os.path.abspath(__file__)),'assets','home')
 def rects():
     result={k:(12,193+i*56,194,48) for i,(k,_) in enumerate(NAV)}
     # Equal horizontal cards, arranged in two strategy rows and one arcade row.
-    result.update({k:(240+(i%3)*274,419+(i//3)*119,260,108) for i,k in enumerate(GAMES[:5])})
+    result.update({k:(240+(i%3)*274,419+(i//3)*119,260,108) for i,k in enumerate(GAMES[:6])})
     result['stats']=(12,727,194,62)
     result.update({'dino':(240,674,260,108),'mines':(514,674,260,108), 'play':(258,302,124,44), 'continue':(390,302,145,44),'guide':(258,354,200,26)})
     return result
@@ -86,9 +87,9 @@ def render(p,selected,points,slots,achievements,slot,mouse=(-1,-1),hover=None,pr
     p.rect((858,33,190,45),SIDE,LINE); p.circle((878,55),9,None,GOLD,2); p.circle((878,55),5,None,GOLD,1); p.text(f'{points:,}'.replace(',','.')+' PTS',1035,45,19,GOLD,'bold',align='right',maxw=140)
     p.line((240,94),(1048,94),LINE,1)
     # Hero: artwork is an independent crop; text and controls remain live.
-    p.rect((240,108,808,282),BG); p.image(selected+'_hero.jpg',(538,113,505,272)); p.rect((240,108,808,282),None,GOLD,1)
+    p.rect((240,108,808,282),BG); (stratego_art(p,(538,113,505,272)) if selected=='stratego' else p.image(selected+'_hero.jpg',(538,113,505,272))); p.rect((240,108,808,282),None,GOLD,1)
     p.rect((240,108,4,282),GOLD)
-    p.text('JOC DESTACAT  /  '+('ESTRATÈGIA' if selected in GAMES[:5] else 'ARCADE'),258,127,12,GOLD,'bold',maxw=276)
+    p.text('JOC DESTACAT  /  '+('ESTRATÈGIA' if selected in GAMES[:6] else 'ARCADE'),258,127,12,GOLD,'bold',maxw=276)
     p.text(TITLES[selected],258,155,40,IVORY,'serif',maxw=288)
     for i,line in enumerate(DESC[selected]): p.text(line,258,218+i*24,16,IVORY if i==0 else MUTED,'bold' if i==0 else 'sans',maxw=284)
     for k,label,primary in [('play','JUGAR  ›',True),('continue','CONTINUAR',False)]:
@@ -96,19 +97,33 @@ def render(p,selected,points,slots,achievements,slot,mouse=(-1,-1),hover=None,pr
         r=rs[k]; t=intensity(k); fill=mix(GOLD,(220,185,126),t*.55) if primary else mix(SIDE,ACTIVE,t); fill=mix(fill,SIDE,.22) if pressed and contains(r,mouse) else fill
         p.rect(r,fill,GOLD); p.text(label,r[0]+r[2]//2,r[1]+13,15,SIDE if primary else IVORY,'bold',align='center',maxw=r[2]-12)
     icon(p,'guide',258,357,MUTED); p.text('Com es juga',285,359,14,IVORY if intensity('guide') else MUTED,'sans')
-    p.text('ESTRATÈGIA',240,399,12,GOLD,'bold'); p.text('05 JOCS',1048,399,11,MUTED,'bold',align='right')
+    p.text('ESTRATÈGIA',240,399,12,GOLD,'bold'); p.text('06 JOCS',1048,399,11,MUTED,'bold',align='right')
     def game_card(k):
         x,y,w,h=rs[k]; t=intensity(k); chosen=k==selected; edge=GOLD if chosen else mix(LINE,GOLD,t)
         p.rect((x,y,w,h),mix(SIDE,ACTIVE,t*.55))
-        p.image(k+'_card.jpg',(x+3,y+3,123,h-6))
+        (stratego_art(p,(x+3,y+3,123,h-6)) if k=='stratego' else p.image(k+'_card.jpg',(x+3,y+3,123,h-6)))
         p.rect((x,y,w,h),None,edge,2 if chosen else 1)
-        p.text('ESTRATÈGIA' if k in GAMES[:5] else 'ARCADE',x+137,y+14,10,GOLD,'bold',maxw=114)
+        p.text('ESTRATÈGIA' if k in GAMES[:6] else 'ARCADE',x+137,y+14,10,GOLD,'bold',maxw=114)
         p.text(TITLES[k],x+137,y+33,22,IVORY,'serif',maxw=114)
         p.text('Seleccionat' if chosen else 'Veure joc  ›',x+137,y+77,12,GOLD if chosen else MUTED,maxw=114)
-    for k in GAMES[:5]: game_card(k)
+    for k in GAMES[:6]: game_card(k)
     p.text('ARCADE',240,654,12,GOLD,'bold'); p.text('02 JOCS',1048,654,11,MUTED,'bold',align='right')
-    for k in GAMES[5:]: game_card(k)
+    for k in GAMES[6:]: game_card(k)
     p.line((240,794),(1048,794),LINE,1); p.text('Selecciona un joc · Retorn per jugar',240,810,13,MUTED); p.text(f'{slots} partides desades  /  {achievements} assoliments',1048,810,13,MUTED,align='right',maxw=390)
+
+def stratego_art(p,r):
+    x,y,w,h=r
+    p.rect(r,(29,53,55))
+    cell=max(5,min(w//8,h//6)); ox=x+(w-cell*8)//2;oy=y+(h-cell*6)//2
+    for i in range(6):
+        for j in range(8):
+            p.rect((ox+j*cell,oy+i*cell,cell,cell),(81,112,89) if (i+j)%2 else (97,125,99),SIDE)
+            if i in (0,1,4,5):
+                c=(155,74,63) if i<2 else (67,107,153)
+                p.rect((ox+j*cell+2,oy+i*cell+2,cell-4,cell-4),c,GOLD)
+                p.text("?" if i<2 else str((i+j)%10+1),ox+j*cell+cell//2,oy+i*cell+max(1,cell//6),max(8,cell//2),IVORY,"bold",align="center")
+    for j in (2,3,5,6):
+        p.rect((ox+j*cell,oy+2*cell,cell,2*cell),(39,81,106),LINE)
 
 class PygamePainter:
     def __init__(self,pg,surface): self.pg=pg; self.surface=surface; self.fonts={}; self.images={}; self.texts={}; self.custom_background=None

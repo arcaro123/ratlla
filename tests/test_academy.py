@@ -213,3 +213,20 @@ assert app._ac_board.grid[3][0]==2 and g.grid[3][0]==1
 replay.draw_replay(app)
 replay.branch_finish(app);replay.draw_replay(app)
 print("Archived games and independent alternate continuations passed.")
+
+from collections import Counter
+import ratlla_stratego as st
+g=st.Game(123)
+assert len(g.board)==80 and not set(g.board)&st.LAKES
+for side in (1,2):
+    assert Counter(v for _,(s,v) in g.board.items() if s==side)==Counter(st.COUNTS)
+assert st.combat(3,11)==1 and st.combat(1,10)==1 and st.combat(10,1)==1 and st.combat(4,4)==0
+for i in range(20):
+    if g.winner or g.draw:break
+    moves=g.legal(g.turn)
+    assert moves
+    m=st.choose(g,"impossible") if g.turn==2 else moves[0]
+    assert m in moves and g.play(*m)
+app=main.App();st.menu(app);st.draw(app);st.setup(app);st.draw(app)
+app.state="stratego_play";st.draw(app)
+print("Stratego setup, hidden ranks, combat rules and rendering passed.")
