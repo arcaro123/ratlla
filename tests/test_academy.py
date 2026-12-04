@@ -230,3 +230,14 @@ for i in range(20):
 app=main.App();st.menu(app);st.draw(app);st.setup(app);st.draw(app)
 app.state="stratego_play";st.draw(app)
 print("Stratego setup, hidden ranks, combat rules and rendering passed.")
+
+# Room entry is a native game panel, accepts only six hexadecimal digits.
+import ratlla_online as online
+app=main.App()
+app._on_input="";online.open_code(app)
+for ch in "a1g2BcD9":online.code_key(app,ch)
+assert app._on_code_draft=="A12BCD"
+online.confirm_code(app)
+assert app._on_input=="A12BCD" and not app._on_code_open
+online.open_code(app);online.draw_code(app,a.painter(),(-1,-1))
+print("Integrated room-code panel passed.")
