@@ -43,6 +43,8 @@ def normalize(raw,points=0):
     result["observations"]=normalize_observations(raw.get("observations"))
     from ratlla_real_exercises import normalize as normalize_exercises
     result["real_exercises"]=normalize_exercises(raw.get("real_exercises"))
+    from ratlla_coach_roles import normalize as normalize_roles
+    result["coach_roles"]=normalize_roles(raw.get("coach_roles"))
     sessions=raw.get("sessions",{})
     if isinstance(sessions,dict):
         for k in GAMES:
@@ -824,3 +826,5 @@ def install(namespace):
     install_online(namespace)
     from ratlla_observer import install as install_observer
     install_observer(namespace)
+    from ratlla_coach_roles import install as install_roles
+    install_roles(namespace)

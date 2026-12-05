@@ -235,6 +235,8 @@ def start(app):
     app._ac_rank=[];app._tr_notes=[]
     app._tr_lesson=None;app._tr_review=False;app._tr_review_best=False;app._tr_resume=False
     app._tr_before=copy.deepcopy(profile(k))
+    import ratlla_coach_roles as roles
+    roles.begin(app,k)
     app._tr_human=app._ac_board.turn
     # Alternate which side the player controls across completed sessions.
     if profile(k)["games"]%2:app._tr_human=flip(k,app._ac_board).turn
@@ -257,17 +259,21 @@ def finish(app):
         if g.winner:p["wins" if g.winner==app._tr_human else "losses"]+=1
         elif g.draw:p["draws"]+=1
         ac.A["write_save"]()
+    import ratlla_coach_roles as roles
+    roles.finish(app)
     app._tr_finished=True;app.state="academy_report"
 
 def submit(app,m):
     g=app._ac_board;k=app._ac_kind
     if app.state!="academy_training" or g.winner or g.draw or g.turn!=app._tr_human:return
     if m not in ac.legal(k,g):return
+    import ratlla_coach_roles as roles
     ranked=ac.rank(k,g,False,False,2)
     if ranked:
         review=lesson(k,copy.deepcopy(g),m,ranked)
         app._tr_lesson=review
-        app._tr_review=True;app._tr_review_best=False;app._tr_resume=True
+        app._tr_review=roles.review_now(app,review);app._tr_review_best=False;app._tr_resume=app._tr_review
+        roles.remember(app,review)
         profile(k)["last_lesson"]=(review["detail"]+" "+review["advice"])[:360]
     notes=observe(k,g,m,ranked,profile(k))
     app._tr_notes=[n for n in notes if n]
@@ -276,7 +282,9 @@ def submit(app,m):
         msg=(review["detail"]+" Prova "+ac.notation(k,review["best"])+".")[:180]
         if "defensa" in title:profile(k)["last_defense"]=msg
         elif "atac" in title:profile(k)["last_attack"]=msg
+    before=roles.snapshot(g)
     ac.play(k,g,m);app._tr_last=m
+    roles.track(app,k,before,g,m)
     app._ac_selected=None;app._ac_pending=[];app._ac_rank=[];app._ac_notice=""
     ac.A["write_save"]()
     app._tr_ready=time.monotonic()+.4
@@ -288,7 +296,10 @@ def pass_turn(app):
     p=profile("go");p["moves"]+=1
     if threat("go",flip("go",g)):
         p["defenses"]+=1;p["last_defense"]="Has passat amb grups amenaçats; revisa les llibertats."
+    import ratlla_coach_roles as roles
+    before=roles.snapshot(g)
     g.pass_move(g.turn)
+    roles.track(app,"go",before,g,None)
     app._ac_rank=[];app._ac_selected=None;app._ac_pending=[]
     app._tr_last=None;app._tr_ready=time.monotonic()+.4
     ac.A["write_save"]()
@@ -300,8 +311,9 @@ def update_training(app):
     if g.winner or g.draw:finish(app);return
     if g.turn==app._tr_human:return
     if time.monotonic()<app._tr_ready:return
-    ranked=ac.rank(k,g,True,False,2)
-    m=adaptive_move(k,g,ranked,profile(k))
+    import ratlla_coach_roles as roles
+    ranked=roles.rank_opponent(app,k,g)
+    m=roles.choose(app,k,g,ranked,profile(k))
     if m is None:
         if k=="go":g.pass_move(g.turn);app._tr_last=None
         else:finish(app);return
@@ -333,6 +345,7 @@ def meter(p,label,rec,success,total,x,y):
 
 def draw_report(app,p,mouse,session=False):
     k=app._ac_kind;rec=profile(k);focus=weak(rec)
+    import ratlla_coach_roles as roles
     ac.base(p,"Informe de partida" if session else "Entrenador personal",LABELS[k]+" · Anàlisi de les teves decisions")
     if session:
         g=app._ac_board
@@ -355,9 +368,7 @@ def draw_report(app,p,mouse,session=False):
     if rec["last_defense"]:wrapped(p,rec["last_defense"],36,max(y+6,565),624,16,MUTED)
     msg={"attack":"L'entrenador reforçarà la teva capacitat d'atac.","defense":"L'entrenador crearà més amenaces per entrenar la defensa.","balanced":"L'entrenador equilibrarà atac i defensa mentre aprèn."}[focus]
     if session:
-        last=rec.get("last_lesson","")
-        if last:p.text("Últim consell: "+last,24,641,17,MUTED,maxw=652)
-        else:wrapped(p,msg,24,641,652,17,MUTED)
+        roles.report_controls(app,p,mouse)
         ac.btn(p,REPORT_BACK,"Torna a l'entrenador",mouse)
         ac.btn(p,REPORT_PLAY,"Una altra partida",mouse,True,True)
     else:
@@ -414,7 +425,8 @@ def draw_training(app):
         draw_lesson(app,p,mouse);return
     k=app._ac_kind;g=app._ac_board
     human=g.turn==app._tr_human
-    ac.base(p,LABELS[k]+" · Entrenador","Partida d'entrenament · aprèn dels teus moviments")
+    import ratlla_coach_roles as roles
+    ac.base(p,LABELS[k]+" · "+roles.title(app),roles.subtitle(app))
     ac.board(p,k,g,*ac.ROUND_BOARD)
     ac.panel(p,(458,133,218,429),SIDE,GOLD)
     # Display the player's actual color even during the opponent's turn.
@@ -448,13 +460,10 @@ def draw_training(app):
     ac.panel(p,(24,571,652,112),SIDE,LINE)
     p.text("OBSERVACIONS DE L'ENTRENADOR",36,582,19,GOLD,"bold")
     p.text(str(g.move_count)+" jugades",664,582,17,MUTED,align="right")
-    if app._tr_lesson:
-        wrapped(p,app._tr_lesson["advice"],36,614,624,19)
-    else:
-        wrapped(p,ADVICE[k][0][0]+" "+ADVICE[k][1][0],36,614,624,19)
+    wrapped(p,roles.live_note(app,k),36,614,624,19)
     ac.btn(p,BACK,"Acaba i analitza",mouse)
     if k=="go":ac.btn(p,PASS,"Passa",mouse,human and not pending)
-    ac.btn(p,REVIEW_LAST,"Revisa l'última jugada",mouse,bool(app._tr_lesson),True)
+    ac.btn(p,REVIEW_LAST,"Revisa l'última jugada",mouse,roles.live_review(app),True)
 
 def process_training(app,events):
     pg=ac.A["pygame"]
@@ -471,13 +480,17 @@ def process_training(app,events):
             if contains(BACK,pos):app.state="academy";return
             for k,r in zip(GAMES,TABS):
                 if contains(r,pos):app._ac_kind=k;return
-            if contains((24,646,318,42),pos):start(app);return
+            if contains((24,646,318,42),pos):
+                from ratlla_coach_roles import open_roles
+                open_roles(app);return
             if contains((358,646,318,42),pos):
                 from ratlla_replay import open_library
                 open_library(app);return
         elif app.state=="academy_report":
             if contains(REPORT_BACK,pos):app.state="academy_coach";return
-            if contains(REPORT_PLAY,pos):start(app);return
+            if contains(REPORT_PLAY,pos):
+                from ratlla_coach_roles import open_roles
+                open_roles(app);return
         elif app.state=="academy_training":
             if getattr(app,"_tr_review",False):
                 if contains(REVIEW_OWN,pos):app._tr_review_best=False;return
@@ -487,7 +500,8 @@ def process_training(app,events):
                 continue
             if contains(BACK,pos):finish(app);return
             if contains(REVIEW_LAST,pos):
-                if app._tr_lesson:app._tr_review=True;app._tr_review_best=False
+                from ratlla_coach_roles import live_review
+                if live_review(app):app._tr_review=True;app._tr_review_best=False
                 return
             if app._ac_board.turn!=app._tr_human:continue
             if contains(PASS,pos) and app._ac_kind=="go" and not app._ac_pending:pass_turn(app);return

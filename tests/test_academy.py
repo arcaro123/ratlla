@@ -350,3 +350,32 @@ if os.environ.get("RATLLA_PROFILE_CAPTURE"):
     rx.solve(app);app.draw()
     main.pygame.image.save(main.SCREEN,os.path.join(os.environ["RATLLA_PROFILE_CAPTURE"],"ratlla-exercicis-solucio.png"))
 print("Phase 3 real exercises: verified solutions, alternative line, retry, persistence and renderer passed.")
+
+# Phase 4: local role behaviour, persistent evidence and role selection renderer.
+import ratlla_coach_roles as roles
+main.SAVE["academy"]=a.normalize({"coach":True},0)
+app=main.App();app._ac_kind="c4";roles.open_roles(app);app.draw()
+if os.environ.get("RATLLA_PROFILE_CAPTURE"):
+    main.pygame.image.save(main.SCREEN,os.path.join(os.environ["RATLLA_PROFILE_CAPTURE"],"ratlla-rols.png"))
+for r in roles.ROLES:
+    app._tr_selected_role=r;trainer.start(app)
+    assert app._tr_role==r
+    g=app._ac_board
+    if g.turn!=app._tr_human:
+        app._tr_ready=0;trainer.update_training(app)
+    m=a.legal("c4",g)[0]
+    trainer.submit(app,m)
+    if r in ("observer","advanced"):
+        assert not app._tr_review and not roles.live_review(app)
+        assert "Sense consells" in roles.live_note(app,"c4")
+    elif r=="instructor":assert app._tr_review
+    else:assert app._tr_review == (not app._tr_lesson["good"])
+    assert app._tr_role_moves==1
+    trainer.finish(app)
+    roles.open_review(app);app.draw()
+    if os.environ.get("RATLLA_PROFILE_CAPTURE") and r=="coach":
+        main.pygame.image.save(main.SCREEN,os.path.join(os.environ["RATLLA_PROFILE_CAPTURE"],"ratlla-rols-revisio.png"))
+assert len(roles.store()["games"]["c4"]["history"])==4
+assert roles.normalize(roles.store())==roles.store()
+assert roles.select_focus("c4",{"games":1,"metrics":{"block":{"issue":2}}},trainer.profile("c4"))=="block"
+print("Phase 4 coach roles: four local modes, evidence follow-up, persistence and renderers passed.")

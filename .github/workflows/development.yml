@@ -27,6 +27,7 @@ jobs:
           path: |
             ${{ runner.temp }}/ratlla-perfil-*.png
             ${{ runner.temp }}/ratlla-exercicis-*.png
+            ${{ runner.temp }}/ratlla-rols*.png
           if-no-files-found: error
       - name: Build without publishing
         run: |
