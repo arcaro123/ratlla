@@ -113,7 +113,7 @@ def leave(app):
     if getattr(app,"_on_token",""):
         try:N["js"].window.ratllaNetRequest(URL+"leave",json.dumps({"code":app._on_code,"token":app._on_token}))
         except Exception:pass
-    forget_room()
+    if getattr(app,"_on_token",""):forget_room()
     app._on_token="";app._on_pending="";app._on_code_open=False;app._on_confirm=False
     try:N["js"].window.ratllaNetGeneration=int(N["js"].window.ratllaNetGeneration)+1
     except Exception:pass
@@ -130,6 +130,8 @@ def st_state(app,data):
     side=app._on_side
     if not all(data["ready"]):
         if app.state!="ratlla_st_setup":st.setup(app);app.state="ratlla_st_setup"
+        if data["ready"][side]:
+            app._st_game.board={point(divmod(i,10),side):(1,v[1]) for i,v in enumerate(data["board"]) if v is not None and v[0]==side}
         return
     g=app._st_game
     g.board={point(divmod(i,10),side):(1 if v[0]==side else 2,v[1]) for i,v in enumerate(data["board"]) if v is not None}
@@ -167,7 +169,9 @@ def receive(app,data):
     k=app._on_kind
     if k=="stratego":st_state(app,state);return
     if app.state=="ratlla_lobby":
-        app._ac_kind=k;app._ac_board=ac.fresh(k);app._on_applied=0;app.state="ratlla_online";prepare(app)
+        app._ac_kind=k;app._ac_board=ac.fresh(k);app._on_applied=0;app.state="ratlla_online"
+        if k=="morris":app._ac_board.track=True
+        prepare(app)
     g=app._ac_board
     changed=False
     for raw in state["moves"][app._on_applied:]:
@@ -178,6 +182,8 @@ def receive(app,data):
             app._on_error="Jugada del rival no vàlida. S'ha aturat la partida."
             app._on_invalid=True;return
         app._on_applied+=1;changed=True
+    if state.get("winner") is not None:g.winner=my_side(k,state["winner"])
+    if state.get("draw"):g.draw=True
     if changed:prepare(app)
 def update(app):
     if app._on_pending:
@@ -287,6 +293,7 @@ def draw(app):
             ac.btn(p,JOIN,"Entra a la sala",mouse,len(app._on_input)==6 and not app._on_pending and app._on_health=="ready",True)
             if getattr(app,"_on_resume",None) and app._on_resume["kind"]==k:ac.btn(p,RESUME,"Recupera la sala "+app._on_resume["code"],mouse,not app._on_pending and app._on_health=="ready",True)
         p.text("Partides amistoses · no donen punts",350,520,18,home.MUTED,align="center")
+        p.text("Les sales es poden perdre si Render es reinicia.",350,542,13,home.MUTED,align="center")
         pending=app._on_pending
         status=app._on_error or ("Iniciant el servidor de Render…" if pending=="health" else "Connectant amb el servidor…" if pending else "Servidor connectat" if app._on_health=="ready" else "")
         import ratlla_training as tr

@@ -393,3 +393,18 @@ state2=dict(state,epoch=1,revision=0,moves=[],side=1)
 online.receive(app,{"state":state2});assert app._on_applied==0 and app._on_side==1 and not any(any(col) for col in app._ac_board.grid)
 online.confirm_leave(app);assert app._on_confirm and app._on_token
 print("Phase 5 client: invitation code, duplicate state, round recovery and leave confirmation passed.")
+
+# Render the actual online client panels with state from the HTTP protocol.
+app._on_pending="";app._on_health="ready";app._on_input="";app._on_code_open=False
+app._on_started=0;app._on_error="";app._on_retry=0;app._on_confirm=False
+app._on_state=dict(state2,online=[True,True]);app._on_code="ABC123"
+app.state="ratlla_lobby";app.draw()
+if os.environ.get("RATLLA_PROFILE_CAPTURE"):
+    main.pygame.image.save(main.SCREEN,os.path.join(os.environ["RATLLA_PROFILE_CAPTURE"],"ratlla-online-sala.png"))
+app.state="ratlla_online";app.draw()
+if os.environ.get("RATLLA_PROFILE_CAPTURE"):
+    main.pygame.image.save(main.SCREEN,os.path.join(os.environ["RATLLA_PROFILE_CAPTURE"],"ratlla-online-tauler.png"))
+online.confirm_leave(app);app.draw()
+if os.environ.get("RATLLA_PROFILE_CAPTURE"):
+    main.pygame.image.save(main.SCREEN,os.path.join(os.environ["RATLLA_PROFILE_CAPTURE"],"ratlla-online-sortida.png"))
+print("Phase 5 online lobby, board and leave modal renderer passed.")
