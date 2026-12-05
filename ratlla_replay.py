@@ -58,6 +58,7 @@ def reconstruct(k,g):
         m=identify(k,work,after)
         reverse.append(list(m) if isinstance(m,tuple) else m)
     work.stack=[]
+    for f in ("_ratlla_obs","_obs_done","_obs_nested"):work.__dict__.pop(f,None)
     for f in ("selected","selected_point"):
         if hasattr(work,f):setattr(work,f,None)
     for f in ("promotion","sel_moves"):

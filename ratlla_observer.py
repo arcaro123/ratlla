@@ -4,6 +4,7 @@ No consulta informació oculta, no concedeix punts ni intervé en el motor.
 Les valoracions heurístiques són observacions, no errors demostrats.
 """
 import copy
+import time
 from functools import wraps
 
 KINDS=("morris","c4","chess","go","shogi","stratego","dino","mines")
@@ -73,6 +74,41 @@ def wins(k,g,side):
         if win:result.append((m,None))
     return result
 
+def has_safe_reply(k,b,side,other):
+    import ratlla_academy as ac
+    # Compare against an alternative before calling a forced loss an error.
+    # This search is bounded; unknown is not a demonstrated mistake.
+    deadline=time.monotonic()+.025
+    for move in ac.legal(k,b):
+        if time.monotonic()>deadline:return None
+        h=lean(b)
+        if k=="morris":h.selected_point=None
+        ac.play(k,h,move)
+        if h.winner==side or h.draw or not wins(k,h,other):return True
+    return False
+
+def c4_forced_fork(g,side):
+    if g.winner or g.draw:return False
+    other=3-side
+    for c in range(7):
+        if not g.legal(c):continue
+        h=lean(g);h.drop(c,other)
+        if h.winner or h.draw or not wins("c4",h,side):return False
+    return True
+
+def immediate_mate(k,b):
+    # A positive result is proven by the engine's legal moves; a timeout
+    # never becomes an accusation. Use a copy so the game remains untouched.
+    h=lean(b);side=h.side;deadline=time.monotonic()+.025
+    for m in h.legal_moves():
+        if time.monotonic()>deadline:return False
+        rec=h.make(m)
+        try:
+            checked=h.in_check() if k=="chess" else h.checked(-side)
+            if checked and not h.legal_moves():return True
+        finally:h.unmake(rec)
+    return False
+
 def board_events(k,b,g,m):
     out=[]
     add=lambda n,s,t:out.append(event(n,s,t))
@@ -83,10 +119,15 @@ def board_events(k,b,g,m):
         if own:add("win","good" if won else "issue","Victòria immediata aprofitada." if won else "Hi havia una jugada guanyadora immediata.")
         if not (g.winner or g.draw):
             danger=wins(k,g,other)
-            if enemy or danger:add("block","issue" if danger else "good","El rival té una victòria immediata." if danger else "Amenaces immediates bloquejades.")
+            if danger:
+                avoidable=has_safe_reply(k,b,side,other)
+                add("block","issue" if avoidable else "observed","Hi havia una alternativa que evitava la victòria rival immediata." if avoidable else "Amenaça immediata rival; no s'ha demostrat una defensa.")
+            elif enemy:add("block","good","Amenaces immediates bloquejades.")
             forks=wins(k,g,side)
             distinct={v[0][1] if k=="morris" else v[0] for v in forks}
-            if len(distinct)>=2:add("fork","observed","Has creat diverses caselles guanyadores; cal comprovar la resposta rival.")
+            if len(distinct)>=2:
+                forced=k=="c4" and c4_forced_fork(g,side)
+                add("fork","good" if forced else "observed","Doble amenaça forçada: cap resposta rival evita la victòria següent." if forced else "Diverses caselles guanyadores; cal comprovar la resposta rival.")
             if k=="c4":
                 add("centre","observed","Columna central." if m in (2,3,4) else "Columna exterior.")
                 if danger:
@@ -114,12 +155,16 @@ def board_events(k,b,g,m):
             if joined>=2:add("connect","good","Has connectat grups abans separats.")
         captured=g.caps[color]-b.caps[color]
         if captured:add("capture","good",f"Has capturat {captured} pedres.")
-        x,y=N["go_area"](g.board)
-        add("territory","observed",f"Àrea provisional: negres {x}, blanques {y}; no és territori assegurat.")
+        x,y=N["go_area"](g.board);old_x,old_y=N["go_area"](b.board)
+        delta=(x-old_x) if color==1 else (y-old_y)
+        add("territory","observed",f"Àrea provisional pròpia: canvi {delta:+g}; no és territori assegurat.")
         return out
     side=b.side;chess=k=="chess";king=6 if chess else 8
     if g.winner==b.turn:
-        add("mate","good" if chess and g.checkmate else "observed","Mat aconseguit." if chess and g.checkmate else "Final guanyador.")
+        checkmate=(chess and g.checkmate) or (not chess and g.checked(g.side))
+        add("mate","good" if checkmate else "observed","Mat aconseguit." if checkmate else "Final guanyador.")
+    elif immediate_mate(k,b):
+        add("mate","issue","Hi havia un mat immediat legal que no s'ha jugat.")
     if m[0]>=0:
         piece=abs(b.board[m[0]])
         if chess and b.move_count<20 and piece in (2,3) and m[0]//8 in (0,7):
@@ -131,8 +176,9 @@ def board_events(k,b,g,m):
     else:
         if m[0]<0:add("drop","observed","Has utilitzat una peça de la mà.")
         if m[2]:add("promotion","observed","Has promocionat una peça.")
+        elif any(x[:2]==m[:2] and x[2] for x in b.legal_moves()):
+            add("promotion","observed","Hi havia una promoció opcional; compara les dues variants.")
         if g.board[m[1]]*side>0:
-            friends=sum(m[1] in g.targets(i) for i,v in enumerate(g.board) if v*side>0 and i!=m[1])
             # targets excludes allied destinations; use geometric proximity instead.
             near=sum(1 for i,v in enumerate(g.board) if v*side>0 and i!=m[1] and max(abs(i//9-m[1]//9),abs(i%9-m[1]%9))==1)
             add("coord","observed",f"Peces pròpies adjacents: {near}. No implica defensa legal.")
@@ -213,14 +259,16 @@ def observe_method(cls,name,k):
 
 def hook_special():
     import ratlla_stratego as st
-    old=st.Game.play
-    @wraps(old)
+    old_play=st.Game.play
+    @wraps(old_play)
     def play(g,p,q):
         active=guarded(g,"stratego") and g.turn==1
         if active:
             view=stratego_view(g);moved=set(g.moved)
-        result=old(g,p,q)
-        if active and result:append(g,g.moves,stratego_events(view,p,q,moved))
+        result=old_play(g,p,q)
+        if active and result:
+            try:append(g,g.moves,stratego_events(view,p,q,moved))
+            except Exception as exc:print("Observador Stratego:",type(exc).__name__)
         return result
     st.Game.play=play
     cls=N["MinesRun"]
@@ -247,14 +295,14 @@ def hook_special():
                 return result
             return call
         setattr(cls,name,wrapper(old,name))
-    cls=N["DinoRun"];old=cls.jump
-    @wraps(old)
+    cls=N["DinoRun"];old_jump=cls.jump
+    @wraps(old_jump)
     def jump(g):
         active=guarded(g,"dino") and g.started and not g.paused and not g.winner
         prev=(g.jumps,g.vy)
         if active:
             distances=[h["x"]-N["DINO_X"]-54 for h in g.hazards if not h.get("warn") and h["x"]+h["w"]>=N["DINO_X"]]
-        result=old(g)
+        result=old_jump(g)
         if active:
             accepted=prev!=(g.jumps,g.vy)
             es=[event("jump","observed","Salt executat." if accepted else "Intent de salt sense canvi de moviment.")]

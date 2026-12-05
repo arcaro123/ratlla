@@ -267,4 +267,13 @@ app=main.App();main.SAVE["academy"]=a.normalize({"coach":True},0)
 app.state="academy_observer";app._obs_kind="c4";app._obs_page=0
 app.draw()
 if os.environ.get("RATLLA_SCREENSHOT"):main.pygame.image.save(main.SCREEN,os.environ["RATLLA_SCREENSHOT"])
+# A forced double threat is not counted as an avoidable defensive error.
+g=main.Connect4()
+for m in (1,6,2,6,3):g.drop(m,g.turn)
+before=obs.lean(g);g.drop(5,g.turn)
+assert not any(e[:2]==["block","issue"] for e in obs.board_events("c4",before,g,5))
+# Exact chess mate in one is recognised without mutating the position.
+g=main.Chess.from_fen("7k/5Q2/6K1/8/8/8/8/8 w - - 0 1")
+snapshot=g.snapshot()
+assert obs.immediate_mate("chess",g) and g.snapshot()==snapshot
 print("Phase 1 observer: C4 decisions, hidden ranks, visible mines, persistence and renderer passed.")
