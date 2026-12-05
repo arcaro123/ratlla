@@ -9,6 +9,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -21,6 +23,11 @@ jobs:
         run: |
           python -m py_compile main.py ratlla_*.py
           PYTHONPATH=. python tests/test_academy.py
+      - name: Compare old and new engines and save data
+        run: |
+          git worktree add --detach "$RUNNER_TEMP/ratlla-before" fd90ece034beebfb46dfca425c0fe7f6bc4a92ff
+          python tests/compare_versions.py "$RUNNER_TEMP/ratlla-before" "$RUNNER_TEMP/comparison" before
+          python tests/compare_versions.py "$GITHUB_WORKSPACE" "$RUNNER_TEMP/comparison" after
       - uses: actions/upload-artifact@v4
         with:
           name: ratlla-captures-desenvolupament
@@ -29,12 +36,16 @@ jobs:
             ${{ runner.temp }}/ratlla-exercicis-*.png
             ${{ runner.temp }}/ratlla-rols*.png
             ${{ runner.temp }}/ratlla-online-*.png
+            ${{ runner.temp }}/comparison/*.json
+            ${{ runner.temp }}/comparison/*.png
           if-no-files-found: error
       - name: Build without publishing
         run: |
           mkdir -p "$RUNNER_TEMP/ratlla"
           cp main.py ratlla_*.py "$RUNNER_TEMP/ratlla/"
           cp -R assets "$RUNNER_TEMP/ratlla/"
+          python tools/prepare_legacy_art.py "$RUNNER_TEMP/ratlla"
+          find "$RUNNER_TEMP/ratlla" -type d -name __pycache__ -prune -exec rm -rf {} +
           while IFS= read -r -d '' file; do
             ffmpeg -nostdin -loglevel error -y -i "$file" -c:a libvorbis -q:a 5 "${file%.*}.ogg"
             rm "$file"
@@ -42,3 +53,4 @@ jobs:
           sed -i 's/\\.wav/\\.ogg/g' "$RUNNER_TEMP/ratlla/ratlla_audio.py"
           python -m pygbag --build --no_opt "$RUNNER_TEMP/ratlla"
           test -s "$RUNNER_TEMP/ratlla/build/web/index.html"
+          du -h "$RUNNER_TEMP/ratlla/build/web/"*.apk

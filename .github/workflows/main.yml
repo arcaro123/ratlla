@@ -33,6 +33,7 @@ jobs:
           test -s main.py
           cp main.py ratlla_*.py "$stage/"
           cp -R assets "$stage/"
+          python tools/prepare_legacy_art.py "$stage"
           curl --fail --location --retry 3 --connect-timeout 15 --max-time 60 --user-agent 'RATLLA-build/1.0 (board game artwork; GitHub Actions)' 'https://upload.wikimedia.org/wikipedia/commons/8/8b/WP_20150707_17_22_02_Pro_%282%29.jpg' -o "$RUNNER_TEMP/stratego-source.jpg"
           python tools/prepare_stratego_art.py "$RUNNER_TEMP/stratego-source.jpg" "$stage/assets/home"
           cp STRATEGO_ART.md "$stage/assets/home/STRATEGO_ART.md"

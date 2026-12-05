@@ -4946,9 +4946,8 @@ def home_cover(key, area):
         if image is not None: break
       if image is None:
         try:
-          from ratlla_legacy_covers import MENU_IMAGE_DATA
-          raw = zlib.decompress(base64.b64decode(MENU_IMAGE_DATA[key]))
-          image = pygame.image.fromstring(raw, MENU_IMAGE_SIZE, "RGBA").convert_alpha()
+          from ratlla_legacy_art import cover
+          image = cover(pygame,key,MENU_IMAGE_SIZE)
         except Exception as exc:
           print("Portada", key, exc)
       if image is not None:
@@ -5589,9 +5588,8 @@ def load_background_photo(filename):
     except Exception: pass
   if image is None:
     try:
-      from ratlla_legacy_landscapes import _SHOP_LANDSCAPES
-      size,data=_SHOP_LANDSCAPES[filename]
-      image=pygame.image.fromstring(zlib.decompress(base64.b64decode(data)),size,'RGB').convert()
+      from ratlla_legacy_art import landscape
+      image=landscape(pygame,filename)
     except Exception: pass
   _BG_IMAGE_CACHE[filename]=image
   return image
