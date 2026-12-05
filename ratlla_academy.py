@@ -39,6 +39,8 @@ def normalize(raw,points=0):
     raw=raw if isinstance(raw,dict) else {}
     result={"unlocked":bool(raw.get("unlocked") is True or points>=UNLOCK or raw.get("coach") is True),
             "coach":raw.get("coach") is True,"sessions":{},"training":normalize_training(raw.get("training")),"archive":normalize_archive(raw.get("archive"))}
+    from ratlla_observer import normalize as normalize_observations
+    result["observations"]=normalize_observations(raw.get("observations"))
     sessions=raw.get("sessions",{})
     if isinstance(sessions,dict):
         for k in GAMES:
@@ -818,3 +820,5 @@ def install(namespace):
     install_loading(namespace)
     from ratlla_online import install as install_online
     install_online(namespace)
+    from ratlla_observer import install as install_observer
+    install_observer(namespace)

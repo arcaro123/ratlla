@@ -241,3 +241,30 @@ online.confirm_code(app)
 assert app._on_input=="A12BCD" and not app._on_code_open
 online.open_code(app);online.draw_code(app,a.painter(),(-1,-1))
 print("Integrated room-code panel passed.")
+
+# Phase 1: use the real engines, no random metrics and no hidden opponent ranks.
+import ratlla_observer as obs
+g=main.Connect4()
+for m in (0,6,1,6,2,5):g.drop(m,g.turn)
+before=obs.lean(g)
+g.drop(3,g.turn)
+assert any(e[:2]==["win","good"] for e in obs.board_events("c4",before,g,3))
+g=main.Connect4()
+for m in (0,6,1,6,2):g.drop(m,g.turn)
+before=obs.lean(g);g.drop(5,g.turn)
+assert any(e[:2]==["block","issue"] for e in obs.board_events("c4",before,g,5))
+g=st.Game(123);view=obs.stratego_view(g)
+for p,(s,r) in list(g.board.items()):
+    if s==2 and p not in g.revealed:g.board[p]=(s,(r+1)%12)
+assert view==obs.stratego_view(g)
+m=main.MinesRun();m.reveal(0)
+safe,known=obs.mine_visible(m)
+assert not safe&known and not known&m.opened
+assert obs.normalize({"c4":{"games":3}})["c4"]["games"]==3
+assert a.normalize({"coach":True,"observations":{"c4":{"games":3}}},0)["observations"]["c4"]["games"]==3
+# Exercise the real observer screen with a deliberately empty profile.
+app=main.App();main.SAVE["academy"]=a.normalize({"coach":True},0)
+app.state="academy_observer";app._obs_kind="c4";app._obs_page=0
+app.draw()
+if os.environ.get("RATLLA_SCREENSHOT"):main.pygame.image.save(main.SCREEN,os.environ["RATLLA_SCREENSHOT"])
+print("Phase 1 observer: C4 decisions, hidden ranks, visible mines, persistence and renderer passed.")

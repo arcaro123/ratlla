@@ -45,12 +45,20 @@ jobs:
           python -m py_compile "$stage"/*.py
           find "$stage" -type d -name __pycache__ -prune -exec rm -rf {} +
       - name: Prova les activitats i l'entrenador
+        env:
+          RATLLA_SCREENSHOT: ${{ runner.temp }}/ratlla-observador.png
         run: |
           cp tests/test_academy.py "$RUNNER_TEMP/ratlla/test_academy.py"
           cd "$RUNNER_TEMP/ratlla"
           python test_academy.py
           rm test_academy.py
           find . -type d -name __pycache__ -prune -exec rm -rf {} +
+      - name: Desa captura real de l'observador
+        uses: actions/upload-artifact@v4
+        with:
+          name: ratlla-observador-fase1
+          path: ${{ runner.temp }}/ratlla-observador.png
+          if-no-files-found: error
       - name: Build with Pygbag
         run: |
           python -m pygbag --build --no_opt "$RUNNER_TEMP/ratlla"
