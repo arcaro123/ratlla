@@ -28,6 +28,7 @@ jobs:
           git worktree add --detach "$RUNNER_TEMP/ratlla-before" fd90ece034beebfb46dfca425c0fe7f6bc4a92ff
           python tests/compare_versions.py "$RUNNER_TEMP/ratlla-before" "$RUNNER_TEMP/comparison" before
           python tests/compare_versions.py "$GITHUB_WORKSPACE" "$RUNNER_TEMP/comparison" after
+          python tests/export_online_parity.py "$RUNNER_TEMP/comparison/online-parity.json"
       - uses: actions/upload-artifact@v4
         with:
           name: ratlla-captures-desenvolupament

@@ -322,7 +322,7 @@ def update_training(app):
     if g.winner or g.draw:finish(app)
     else:prepare(app)
 
-def wrapped(p,text,x,y,maxw=620,size=18,color=IVORY):
+def wrapped(p,text,x,y,maxw=620,size=18,color=IVORY,maxlines=3):
     # Use the painter font metrics so advice does not silently shrink.
     font=p.pg.font.SysFont("inter,arial,liberationsans,dejavusans",size)
     rows=[];line=""
@@ -331,8 +331,8 @@ def wrapped(p,text,x,y,maxw=620,size=18,color=IVORY):
         if line and font.size(trial)[0]>maxw:rows.append(line);line=word
         else:line=trial
     if line:rows.append(line)
-    for i,line in enumerate(rows[:3]):p.text(line,x,y+i*(size+5),size,color,maxw=maxw)
-    return y+min(3,len(rows))*(size+5)
+    for i,line in enumerate(rows[:maxlines]):p.text(line,x,y+i*(size+5),size,color,maxw=maxw)
+    return y+min(maxlines,len(rows))*(size+5)
 
 def meter(p,label,rec,success,total,x,y):
     val=percent(rec,success,total)

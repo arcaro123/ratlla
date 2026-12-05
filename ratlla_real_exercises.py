@@ -281,7 +281,7 @@ def draw(app):
         elif status and status!="reply":ac.mark_point(p,k,dest(k,app._rx_chosen),ac.RED if status=="wrong" else ac.GREEN)
     ac.panel(p,(458,137,218,429),ac.SIDE,ac.GOLD)
     p.text("OBJECTIU",470,151,18,ac.GOLD,"bold")
-    wrapped(p,WHY[q["concept"]],470,183,193,16,ac.IVORY)
+    wrapped(p,WHY[q["concept"]],470,183,193,16,ac.IVORY,maxlines=5)
     if not status:
         if app._rx_hint:p.text("Pista "+str(app._rx_hint)+"/2",470,301,17,ac.GOLD)
         if app._rx_hint==1:wrapped(p,"Compara les opcions abans d'escollir. "+("Compta les caselles veïnes." if k=="mines" else "Comprova la resposta immediata."),470,329,193,15,ac.MUTED)
