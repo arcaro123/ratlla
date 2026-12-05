@@ -34,7 +34,8 @@ def normalize(raw):
         item=raw.get(k,{})
         if not isinstance(item,dict):item={}
         games=item.get("games",0)
-        data={"games":max(0,min(games,10000000)) if type(games) is int else 0,"metrics":{}}
+        from ratlla_strategy_profile import normalize_history
+        data={"games":max(0,min(games,10000000)) if type(games) is int else 0,"metrics":{},"history":normalize_history(k,item.get("history"))}
         ms=item.get("metrics",{})
         if isinstance(ms,dict):
             for name,v in ms.items():
@@ -230,11 +231,11 @@ def mine_visible(g):
         changed=prev!=(len(known_mines),len(safe))
     return safe,known_mines
 
-def append(g,number,events):
+def append(g,number,events,move=""):
     rows=getattr(g,"_ratlla_obs",[])
     # Replace observations from abandoned variations after undo.
     if number is not None:rows=[r for r in rows if r[0] is None or r[0]<number]
-    rows.append([number,events]);g._ratlla_obs=rows[-500:]
+    rows.append([number,events,str(move)[:80]]);g._ratlla_obs=rows[-500:]
 
 def guarded(g,k):
     return ACTIVE is not None and ACTIVE[0] is g and ACTIVE[1]==k
@@ -252,7 +253,9 @@ def observe_method(cls,name,k):
                 elif k=="c4":m=g.last_move[0]
                 elif k=="go":m=g.last_move
                 else:m=args[0]
-                append(g,g.move_count,board_events(k,before,g,m))
+                import ratlla_academy as ac
+                label="Passa" if m is None else ac.notation(k,m)
+                append(g,g.move_count,board_events(k,before,g,m),label)
             except Exception as exc:print("Observador:",type(exc).__name__)
         return result
     setattr(cls,name,wrapped)
@@ -267,7 +270,7 @@ def hook_special():
             view=stratego_view(g);moved=set(g.moved)
         result=old_play(g,p,q)
         if active and result:
-            try:append(g,g.moves,stratego_events(view,p,q,moved))
+            try:append(g,g.moves,stratego_events(view,p,q,moved),f"{p} → {q}")
             except Exception as exc:print("Observador Stratego:",type(exc).__name__)
         return result
     st.Game.play=play
@@ -291,7 +294,7 @@ def hook_special():
                     elif i in safe:es=[event("deduction","good","Casella deduïda com a segura.")]
                     elif i in mines:es=[event("deduction","issue","Els números visibles permetien deduir una mina.")]
                     else:es=[event("risk","observed","Casella sense certesa segons les regles de deducció simples.")]
-                    append(g,g.move_count,es)
+                    append(g,g.move_count,es,f"{name}: {i//g.n+1},{i%g.n+1}")
                 return result
             return call
         setattr(cls,name,wrapper(old,name))
@@ -309,7 +312,7 @@ def hook_special():
             if distances and accepted:
                 frames=max(0,min(distances))/max(1,g.speed)
                 es.append(event("anticipation","observed",f"Salt a uns {round(frames)} passos de simulació de l'obstacle més proper; estimació."))
-            append(g,None,es)
+            append(g,None,es,f"{g.seconds:.1f} s")
         return result
     cls.jump=jump
 
@@ -319,15 +322,17 @@ def commit(k,g):
     limit=getattr(g,"moves",getattr(g,"move_count",0))
     rows=[r for r in rows if r[0] is None or r[0]<=limit]
     if k=="dino" and getattr(g,"hit","") and not g.complete:
-        rows=rows+[[None,[event("collision","observed","Final de cursa: "+str(g.hit)[:100])]]]
+        rows=rows+[[None,[event("collision","observed","Final de cursa: "+str(g.hit)[:100])],f"{g.seconds:.1f} s"]]
     if not rows:return
     ac=N["SAVE"].setdefault("academy",{})
     data=ac.setdefault("observations",normalize({}))[k]
     data["games"]+=1
-    for _,events in rows:
-        for name,status,note in events:
+    for row in rows:
+        for name,status,note in row[1]:
             m=data["metrics"].setdefault(name,{"good":0,"issue":0,"observed":0,"note":""})
             m[status]+=1;m["note"]=note
+    from ratlla_strategy_profile import record_session
+    record_session(data,k,rows)
     g._obs_done=True
     N["write_save"]()
 
@@ -406,3 +411,5 @@ def install(namespace):
         if g is not None and (g.winner or g.draw) and ((k in ac.GAMES and app.mode=="bot") or (k in ("mines","dino") and app.mode=="solo")):commit(k,g)
         return result
     App.process=process;App.draw=draw_app;App.update=update;App.finish=finish
+    from ratlla_strategy_profile import install as install_profile
+    install_profile(namespace)

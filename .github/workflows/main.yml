@@ -136,6 +136,7 @@ jobs:
           python tools/patch_web_loader.py "$RUNNER_TEMP/ratlla/build/web/index.html" "$RUNNER_TEMP/ratlla/assets"
           cp STRATEGO_ART.md "$RUNNER_TEMP/ratlla/build/web/STRATEGO_ART.md"
       - name: Deploy to GitHub Pages
+        if: github.ref == 'refs/heads/main'
         uses: peaceiris/actions-gh-pages@v4
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}

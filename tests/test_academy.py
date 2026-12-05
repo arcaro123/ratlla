@@ -277,3 +277,36 @@ g=main.Chess.from_fen("7k/5Q2/6K1/8/8/8/8/8 w - - 0 1")
 snapshot=g.snapshot()
 assert obs.immediate_mate("chess",g) and g.snapshot()==snapshot
 print("Phase 1 observer: C4 decisions, hidden ranks, visible mines, persistence and renderer passed.")
+
+# Phase 2: history comes from actual engine decisions, not generated ratings.
+import ratlla_strategy_profile as sp
+profile=obs.normalize({})["c4"]
+assert sp.report("c4",profile)["provisional"] and not sp.report("c4",profile)["strength"]
+assert sp.rate({"observed":20}) is None
+g=main.Connect4()
+for m in (0,6,1,6,2):g.drop(m,g.turn)
+before=obs.lean(g);g.drop(5,g.turn)
+events=obs.board_events("c4",before,g,5)
+assert any(e[:2]==["block","issue"] for e in events)
+for n in range(6):
+    sp.record_session(profile,"c4",[[6,events,"columna 6"]],f"2026-12-0{n+1}T12:00:00")
+    profile["games"]+=1
+    for key,status,note in events:
+        m=profile["metrics"].setdefault(key,{"good":0,"issue":0,"observed":0,"note":""})
+        m[status]+=1;m["note"]=note
+assert sp.report("c4",profile)["frequent"][0]=="block"
+assert sp.report("c4",profile)["weakness"][0]=="block"
+assert sp.evolution(profile)[0][0]==1 and sp.evolution(profile)[1][0]==5
+assert obs.normalize({"c4":profile})["c4"]==profile
+legacy=obs.normalize({"c4":{"games":12,"metrics":{"block":{"good":8,"issue":2,"observed":3}}}})["c4"]
+assert legacy["games"]==12 and not legacy["history"] and sp.concept_state(legacy,"block")=="consolidat"
+assert sp.evolution(legacy)==[(0,sp.clean_counts({})),(0,sp.clean_counts({}))]
+for k in obs.KINDS:
+    assert all(n in obs.LABELS and n in sp.PRACTICE for n in sp.CONCEPTS[k])
+app=main.App();main.SAVE["academy"]=a.normalize({"coach":True,"observations":{"c4":profile}},0)
+sp.open_profile(app,"c4")
+for i in range(4):
+    app._sp_view=i;app.draw()
+    if os.environ.get("RATLLA_PROFILE_CAPTURE"):
+        main.pygame.image.save(main.SCREEN,os.path.join(os.environ["RATLLA_PROFILE_CAPTURE"],f"ratlla-perfil-{i}.png"))
+print("Phase 2 strategic profile: real engine evidence, chronological windows, migration and all four renderers passed.")
