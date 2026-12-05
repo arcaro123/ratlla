@@ -44,7 +44,9 @@ def normalize(raw):
 
 def store():
     import ratlla_academy as ac
-    return ac.progress().setdefault("coach_roles",normalize({}))
+    p=ac.progress()
+    if "coach_roles" not in p:p["coach_roles"]=normalize({})
+    return p["coach_roles"]
 
 def select_focus(k,data,training):
     import ratlla_strategy_profile as sp

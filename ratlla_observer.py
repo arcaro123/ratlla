@@ -329,7 +329,8 @@ def commit(k,g):
         rows=rows+[[None,[event("collision","observed","Final de cursa: "+str(g.hit)[:100])],f"{g.seconds:.1f} s"]]
     if not rows:return
     ac=N["SAVE"].setdefault("academy",{})
-    data=ac.setdefault("observations",normalize({}))[k]
+    if "observations" not in ac:ac["observations"]=normalize({})
+    data=ac["observations"][k]
     data["games"]+=1
     for row in rows:
         for name,status,note in row[1]:
@@ -347,7 +348,8 @@ def draw(app):
     import ratlla_academy as ac
     N["select_screen"](False);p=ac.painter();mouse=N["mouse_pos"]()
     k=getattr(app,"_obs_kind","morris")
-    data=ac.progress().get("observations",normalize({}))[k]
+    from ratlla_strategy_profile import data_for
+    data=data_for(k)
     ac.base(p,"Observador de partides","Anàlisi de decisions reals · valoracions prudents")
     for game,title,r in zip(KINDS,TITLES,TABS):ac.btn(p,r,title,mouse,True,game==k)
     p.text(f'{data["games"]} partides registrades · '+("Perfil provisional" if data["games"]<5 else "Mostra disponible"),24,213,18,ac.GOLD,maxw=650)

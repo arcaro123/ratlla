@@ -57,7 +57,8 @@ def normalize(raw,points=0):
 
 def progress():
     save=A["SAVE"]
-    p=save.setdefault("academy",normalize({},save["points"]))
+    if "academy" not in save:save["academy"]=normalize({},save["points"])
+    p=save["academy"]
     if not p["unlocked"] and save["points"]>=UNLOCK:
         p["unlocked"]=True
         A["write_save"]()

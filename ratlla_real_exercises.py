@@ -50,7 +50,9 @@ def normalize(raw):
     return out
 
 def bank():
-    return ac.progress().setdefault("real_exercises",normalize({}))
+    p=ac.progress()
+    if "real_exercises" not in p:p["real_exercises"]=normalize({})
+    return p["real_exercises"]
 
 def add_puzzles(puzzles):
     b=bank();seen={p["id"] for p in b["items"]}

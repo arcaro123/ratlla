@@ -1,5 +1,6 @@
 """Phase 1 only: shared library layout and Pygame drawing adapter."""
 import os
+from ratlla_cache import SurfaceCache
 from datetime import datetime
 
 SIZE=(1080,850)
@@ -127,7 +128,7 @@ def stratego_art(p,r):
         p.rect((ox+j*cell,oy+2*cell,cell,2*cell),(39,81,106),LINE)
 
 class PygamePainter:
-    def __init__(self,pg,surface): self.pg=pg; self.surface=surface; self.fonts={}; self.images={}; self.texts={}; self.custom_background=None
+    def __init__(self,pg,surface): self.pg=pg; self.surface=surface; self.fonts={}; self.images=SurfaceCache(64,32*1024*1024); self.texts=SurfaceCache(512,12*1024*1024); self.custom_background=None
     def rect(self,r,fill=None,outline=None,width=1):
         if fill is not None: self.pg.draw.rect(self.surface,fill,r)
         if outline is not None: self.pg.draw.rect(self.surface,outline,r,width)
@@ -138,7 +139,6 @@ class PygamePainter:
     def text(self,value,x,y,size,color,style='sans',align='left',maxw=None):
         key=(str(value),size,color,style,maxw)
         if key not in self.texts:
-            if len(self.texts)>512: self.texts.clear()
             n=size
             while True:
                 fk=(style,n)

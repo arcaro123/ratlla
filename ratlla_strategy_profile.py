@@ -144,7 +144,9 @@ PREV=(24,647,150,38);NEXT=(526,647,150,38)
 def data_for(k):
     import ratlla_academy as ac
     from ratlla_observer import normalize
-    return ac.progress().get("observations",normalize({}))[k]
+    progress=ac.progress()
+    if "observations" not in progress:progress["observations"]=normalize({})
+    return progress["observations"][k]
 
 def open_profile(app,k):
     app._sp_kind=k;app._sp_view=0;app._sp_page=0;app.state="academy_strategy_profile"
