@@ -41,6 +41,8 @@ def normalize(raw,points=0):
             "coach":raw.get("coach") is True,"sessions":{},"training":normalize_training(raw.get("training")),"archive":normalize_archive(raw.get("archive"))}
     from ratlla_observer import normalize as normalize_observations
     result["observations"]=normalize_observations(raw.get("observations"))
+    from ratlla_real_exercises import normalize as normalize_exercises
+    result["real_exercises"]=normalize_exercises(raw.get("real_exercises"))
     sessions=raw.get("sessions",{})
     if isinstance(sessions,dict):
         for k in GAMES:

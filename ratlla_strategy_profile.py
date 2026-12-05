@@ -256,3 +256,5 @@ def install(namespace):
         if app.state=="academy_strategy_profile":return
         return oldu(app)
     App.process=process;App.draw=draw_app;App.update=update
+    from ratlla_real_exercises import install as install_exercises
+    install_exercises(namespace)

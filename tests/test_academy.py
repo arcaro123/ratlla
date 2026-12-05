@@ -310,3 +310,43 @@ for i in range(4):
     if os.environ.get("RATLLA_PROFILE_CAPTURE"):
         main.pygame.image.save(main.SCREEN,os.path.join(os.environ["RATLLA_PROFILE_CAPTURE"],f"ratlla-perfil-{i}.png"))
 print("Phase 2 strategic profile: real engine evidence, chronological windows, migration and all four renderers passed.")
+
+# Phase 3: actual archived position, multiple equivalent solutions, independent retry.
+import ratlla_real_exercises as rx
+g=main.Connect4()
+for m in (0,6,1,6,2):g.drop(m,g.turn)
+before=rx.clone(g)
+p=rx.candidate("c4",g,5,6,"2026-12-05")
+assert p and p["concept"]=="block" and 3 in rx.answers("c4",g,"block")
+assert g.snapshot()==before.snapshot()
+app=main.App();main.SAVE["academy"]=a.normalize({"coach":True},0)
+rx.add_puzzles([p,p]);assert len(rx.bank()["items"])==1
+rx.open_list(app,"c4");app.draw()
+assert rx.open_item(app,p);rx.submit(app,5)
+assert app._rx_status=="wrong" and app._rx_reply==3
+rx.line(app);assert app._rx_display.winner==1
+rx.retry(app);rx.submit(app,3);assert app._rx_status=="correct" and p["independent"]==1
+rx.solve(app);rx.retry(app);rx.submit(app,3);assert p["independent"]==1
+assert rx.normalize(rx.bank())["items"][0]["attempts"]==3
+# A full legal board with two immediate winning columns accepts either.
+g=main.Connect4()
+for m in (1,6,2,6,3,5):g.drop(m,g.turn)
+assert {0,4}.issubset(set(rx.answers("c4",g,"win")))
+assert rx.candidate("c4",g,0,7,"2026-12-05") is None
+# Mine snapshot contains visible numbers only; no hidden mine layout.
+g=main.MinesRun();g.reveal(0)
+safe,mines=obs.mine_visible(g)
+if safe and mines:
+    p2=rx.mine_candidate(g,next(iter(mines)),"reveal",safe,mines)
+    assert p2 and set(p2["position"])=={"n","opened","flags","numbers"}
+    assert rx.answers("mines",rx.load(p2),"safe")
+if os.environ.get("RATLLA_PROFILE_CAPTURE"):
+    rx.open_list(app,"c4");app.draw()
+    main.pygame.image.save(main.SCREEN,os.path.join(os.environ["RATLLA_PROFILE_CAPTURE"],"ratlla-exercicis-llista.png"))
+    rx.open_item(app,p);app.draw()
+    main.pygame.image.save(main.SCREEN,os.path.join(os.environ["RATLLA_PROFILE_CAPTURE"],"ratlla-exercicis-tauler.png"))
+    rx.submit(app,5);app.draw()
+    main.pygame.image.save(main.SCREEN,os.path.join(os.environ["RATLLA_PROFILE_CAPTURE"],"ratlla-exercicis-error.png"))
+    rx.solve(app);app.draw()
+    main.pygame.image.save(main.SCREEN,os.path.join(os.environ["RATLLA_PROFILE_CAPTURE"],"ratlla-exercicis-solucio.png"))
+print("Phase 3 real exercises: verified solutions, alternative line, retry, persistence and renderer passed.")

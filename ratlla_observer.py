@@ -283,6 +283,8 @@ def hook_special():
                 if not guarded(g,"mines") or getattr(g,"_obs_nested",False):return old(g,i)
                 n=g.move_count;started=g.started;opened=i in g.opened;flagged=i in g.flags
                 safe,mines=mine_visible(g) if started else (set(),set())
+                from ratlla_real_exercises import mine_candidate
+                puzzle=mine_candidate(g,i,name,safe,mines) if started and not opened and not flagged else None
                 g._obs_nested=True
                 try:result=old(g,i)
                 finally:g._obs_nested=False
@@ -295,6 +297,8 @@ def hook_special():
                     elif i in mines:es=[event("deduction","issue","Els números visibles permetien deduir una mina.")]
                     else:es=[event("risk","observed","Casella sense certesa segons les regles de deducció simples.")]
                     append(g,g.move_count,es,f"{name}: {i//g.n+1},{i%g.n+1}")
+                    if puzzle:
+                        pool=getattr(g,"_real_mine_puzzles",[]);g._real_mine_puzzles=(pool+[puzzle])[-12:]
                 return result
             return call
         setattr(cls,name,wrapper(old,name))
@@ -333,6 +337,9 @@ def commit(k,g):
             m[status]+=1;m["note"]=note
     from ratlla_strategy_profile import record_session
     record_session(data,k,rows)
+    if k=="mines":
+        from ratlla_real_exercises import add_puzzles
+        add_puzzles(getattr(g,"_real_mine_puzzles",[]))
     g._obs_done=True
     N["write_save"]()
 

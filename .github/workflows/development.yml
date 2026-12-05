@@ -12,7 +12,9 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: python -m pip install pygame-ce Pillow pygbag==0.9.3
+      - run: |
+          python -m pip install pygame-ce Pillow pygbag==0.9.3
+          command -v ffmpeg || (sudo apt-get update && sudo apt-get install -y ffmpeg)
       - name: Test actual engines and capture screens
         env:
           RATLLA_PROFILE_CAPTURE: ${{ runner.temp }}
@@ -21,13 +23,20 @@ jobs:
           PYTHONPATH=. python tests/test_academy.py
       - uses: actions/upload-artifact@v4
         with:
-          name: ratlla-perfil-fase2
-          path: ${{ runner.temp }}/ratlla-perfil-*.png
+          name: ratlla-captures-desenvolupament
+          path: |
+            ${{ runner.temp }}/ratlla-perfil-*.png
+            ${{ runner.temp }}/ratlla-exercicis-*.png
           if-no-files-found: error
       - name: Build without publishing
         run: |
           mkdir -p "$RUNNER_TEMP/ratlla"
           cp main.py ratlla_*.py "$RUNNER_TEMP/ratlla/"
           cp -R assets "$RUNNER_TEMP/ratlla/"
+          while IFS= read -r -d '' file; do
+            ffmpeg -nostdin -loglevel error -y -i "$file" -c:a libvorbis -q:a 5 "${file%.*}.ogg"
+            rm "$file"
+          done < <(find "$RUNNER_TEMP/ratlla/assets" -type f -iname '*.wav' -print0)
+          sed -i 's/\\.wav/\\.ogg/g' "$RUNNER_TEMP/ratlla/ratlla_audio.py"
           python -m pygbag --build --no_opt "$RUNNER_TEMP/ratlla"
           test -s "$RUNNER_TEMP/ratlla/build/web/index.html"
