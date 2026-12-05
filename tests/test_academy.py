@@ -379,3 +379,17 @@ assert len(roles.store()["games"]["c4"]["history"])==4
 assert roles.normalize(roles.store())==roles.store()
 assert roles.select_focus("c4",{"games":1,"metrics":{"block":{"issue":2}}},trainer.profile("c4"))=="block"
 print("Phase 4 coach roles: four local modes, evidence follow-up, persistence and renderers passed.")
+
+# Phase 5: invitation format and state recovery with a fake browser-free persistence bridge.
+assert online.valid_code("a0B1c2") and not online.valid_code("12345") and not online.valid_code("ABCXYZ")
+app=main.App();app.state="ratlla_online";app._on_kind="c4";app._on_token="a"*48
+app._on_epoch=0;app._on_applied=0;app._on_state=None;app._on_features=["rematch"];app._on_error=""
+app._ac_kind="c4";app._ac_board=a.fresh("c4")
+state={"code":"ABC123","side":0,"closed":False,"joined":True,"epoch":0,"revision":3,"moves":[0,6,1],"winner":None,"draw":False}
+online.receive(app,{"state":state})
+assert app._on_applied==3 and app._ac_board.grid[0][0]==1
+online.receive(app,{"state":state});assert app._on_applied==3
+state2=dict(state,epoch=1,revision=0,moves=[],side=1)
+online.receive(app,{"state":state2});assert app._on_applied==0 and app._on_side==1 and not any(any(col) for col in app._ac_board.grid)
+online.confirm_leave(app);assert app._on_confirm and app._on_token
+print("Phase 5 client: invitation code, duplicate state, round recovery and leave confirmation passed.")

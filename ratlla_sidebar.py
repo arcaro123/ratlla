@@ -85,6 +85,10 @@ def navigate(app, key):
     if target == app.state:
         app._sidebar_pending = None
         return
+    if app.state.startswith('ratlla_') and getattr(app,'_on_token',''):
+        import ratlla_online as online
+        online.confirm_leave(app)
+        return
     playing = app.state == 'play' or (app.state == 'saves' and app.save_mode)
     if playing and app.game is not None and not app.result:
         # A second deliberate click is required before leaving unsaved gameplay.

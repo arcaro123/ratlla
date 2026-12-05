@@ -15,6 +15,13 @@ BACK=(24,695,205,40)
 PASS=(270,695,150,40)
 LEAVE=(430,695,246,40)
 CHECK=(205,620,290,38)
+COPY=(120,450,460,42)
+RESUME=(24,454,652,44)
+REMATCH=(430,695,246,40)
+CONFIRM=(365,405,240,45)
+CANCEL=(95,405,240,45)
+SESSION_KEY="ratlla_room_v2"
+KINDS=(*ac.GAMES,"stratego")
 CODE_CANCEL=(123,516,212,44)
 CODE_CONFIRM=(365,516,212,44)
 CODE_DELETE=(420,454,156,40)
@@ -23,6 +30,10 @@ CODE_KEYS=[(124+(i%8)*57,338+(i//8)*53,51,46) for i in range(16)]
 def bridge():
     script="""
 window.ratllaNetReply="";
+window.ratllaRoomStorage=function(value){try{if(value===null)return sessionStorage.getItem("ratlla_room_v2")||"";if(value==="")sessionStorage.removeItem("ratlla_room_v2");else sessionStorage.setItem("ratlla_room_v2",value)}catch(e){}return ""};
+window.ratllaInvite=function(){const u=new URL(location.href);return JSON.stringify({kind:u.searchParams.get("joc"),code:u.searchParams.get("sala")})};
+window.ratllaCopyInvite=async function(kind,code){const u=new URL(location.href);u.search="";u.hash="";u.searchParams.set("joc",kind);u.searchParams.set("sala",code);try{await navigator.clipboard.writeText(u.href);window.ratllaCopyResult="Enllaç copiat."}catch(e){window.ratllaCopyResult="No s’ha pogut copiar; comparteix el codi."}};
+window.ratllaRequestId=function(){return Array.from(crypto.getRandomValues(new Uint8Array(24)),x=>x.toString(16).padStart(2,"0")).join("")};
 window.ratllaNetGeneration=(window.ratllaNetGeneration||0)+1;
 window.ratllaNetRequest=async function(url,payload){
  const id=++window.ratllaNetGeneration;
@@ -30,14 +41,14 @@ window.ratllaNetRequest=async function(url,payload){
  const deadline=Date.now()+100000;
  let result;
  do{
- const ctl=new AbortController();const timeout=setTimeout(()=>ctl.abort(),health?18000:90000);
+ const ctl=new AbortController();const timeout=setTimeout(()=>ctl.abort(),health?18000:15000);
  try{
  // text/plain JSON is a CORS-simple request: cold Render instances can
  // fail OPTIONS preflight before the application has started.
  const options=url.endsWith("/health")?{method:"GET",cache:"no-store",signal:ctl.signal}:{method:"POST",headers:{"Content-Type":"text/plain;charset=UTF-8"},body:payload,signal:ctl.signal};
  const res=await fetch(url,options);
  const raw=await res.text();
- try{result=JSON.parse(raw)}catch(e){
+ try{result=JSON.parse(raw);if(!res.ok)result.http=res.status}catch(e){
    result={retryable:res.status===502||res.status===503||res.status===504||res.status===200,error:res.status===404?"Render encara no té activa la ruta de RATLLA. Revisa el desplegament de Corona Cega.":res.status===502||res.status===503?"El servidor s'està iniciant. Torna a provar.":"El servidor ha retornat una resposta incorrecta (HTTP "+res.status+")."};
  }
  if(!res.ok&&!result.error)result={error:"Error del servidor (HTTP "+res.status+")."};
@@ -55,17 +66,46 @@ def request(app,action,extra=None):
     if app._on_pending:return
     data={"kind":app._on_kind,"code":app._on_code,"token":app._on_token}
     data.update(extra or {})
+    if action in ("move","setup","rematch") and getattr(app,"_on_epoch",None) is not None:data["epoch"]=app._on_epoch
+    if action in ("create","join"):
+        signature=(action,data.get("code",""),app._on_kind)
+        if getattr(app,"_on_request_signature",None)!=signature:
+            app._on_request_signature=signature;app._on_request_id=str(N["js"].window.ratllaRequestId())
+        data["requestId"]=app._on_request_id
     app._on_pending=action
     app._on_started=time.monotonic()
-    app._on_error=""
+    if action!="state":app._on_error=""
     N["js"].window.ratllaNetReply=""
     # The health endpoint is a GET, unlike room operations.
     N["js"].window.ratllaNetRequest(URL+action,"" if action=="health" else json.dumps(data,ensure_ascii=True))
-def open_lobby(app,k):
+def saved_room():
+    try:
+        raw=str(N["js"].window.ratllaRoomStorage(None));data=json.loads(raw)
+        if data.get("kind") in KINDS and valid_code(data.get("code")) and isinstance(data.get("token"),str) and len(data["token"])==48:return data
+    except (ValueError,TypeError,AttributeError):pass
+    return None
+
+def valid_code(code):return isinstance(code,str) and len(code)==6 and all(c in HEX for c in code.upper())
+def store_room(app):
+    try:N["js"].window.ratllaRoomStorage(json.dumps({"kind":app._on_kind,"code":app._on_code,"token":app._on_token}))
+    except Exception:pass
+
+def forget_room():
+    try:N["js"].window.ratllaRoomStorage("")
+    except Exception:pass
+
+def resume_room(app):
+    data=saved_room()
+    if not data or data["kind"]!=app._on_kind:return
+    app._on_code=data["code"];app._on_token=data["token"];app._on_state=None;app._on_epoch=None;app._on_applied=0
+    request(app,"state")
+
+def open_lobby(app,k,code=""):
     if not N["HAS_JS"]:return
     bridge()
     app._on_invalid=False;app._on_kind=k;app._on_code="";app._on_token="";app._on_pending="";app._on_side=0
-    app._on_input="";app._on_error="";app._on_state=None;app._on_next=0;app._on_applied=0
+    app._on_input=code.upper() if valid_code(code) else "";app._on_error="";app._on_state=None;app._on_next=0;app._on_applied=0
+    app._on_epoch=None;app._on_features=[];app._on_retry=0;app._on_confirm=False;app._on_request_signature=None;app._on_copy="";app._on_resume=saved_room()
     app._on_code_open=False;app._on_code_draft="";app._on_health="checking"
     app.state="ratlla_lobby"
     request(app,"health")
@@ -73,7 +113,8 @@ def leave(app):
     if getattr(app,"_on_token",""):
         try:N["js"].window.ratllaNetRequest(URL+"leave",json.dumps({"code":app._on_code,"token":app._on_token}))
         except Exception:pass
-    app._on_token="";app._on_pending="";app._on_code_open=False
+    forget_room()
+    app._on_token="";app._on_pending="";app._on_code_open=False;app._on_confirm=False
     try:N["js"].window.ratllaNetGeneration=int(N["js"].window.ratllaNetGeneration)+1
     except Exception:pass
     app.state="stratego_menu" if app._on_kind=="stratego" else "modes"
@@ -104,11 +145,22 @@ def st_state(app,data):
     app.state="ratlla_st_online"
 def receive(app,data):
     if data.get("error"):
-        app._on_error=data["error"];return
+        app._on_error=data["error"]
+        if data.get("http") in (403,404) and app._on_token:
+            forget_room();app._on_token="";app._on_state=None;app._on_resume=None;app.state="ratlla_lobby"
+            app._on_error="La sala ja no existeix o la sessió ha caducat. Crea una sala nova."
+        return
     if data.get("token"):app._on_token=data["token"]
     state=data.get("state")
     if not state:return
+    epoch=state.get("epoch")
+    reset=(getattr(app,"_on_epoch",None)!=epoch and app._on_state is not None) or state["revision"]<app._on_applied
+    if reset:
+        app._on_applied=0;app._on_invalid=False;app._on_confirm=False;app.state="ratlla_lobby"
+    app._on_epoch=epoch
     app._on_state=state;app._on_code=state["code"];app._on_side=state["side"]
+    if app._on_token:store_room(app)
+    app._on_retry=0
     app._on_error=""
     if state["closed"]:app._on_error="El rival ha sortit de la sala.";return
     if not state["joined"]:return
@@ -136,16 +188,18 @@ def update(app):
                 data=json.loads(reply)
                 if action=="health":
                     if data.get("ok") is True and data.get("protocol")==1:
-                        app._on_health="ready";app._on_error=""
+                        app._on_health="ready";app._on_error="";app._on_features=data.get("features",[])
                     else:
                         app._on_health="error";app._on_error=data.get("error","La ruta de RATLLA no està disponible.")
                 else:
                     receive(app,data)
-                    if data.get("token"):app._on_health="ready"
+                    if data.get("error") and data.get("retryable"):
+                        app._on_retry=min(5,getattr(app,"_on_retry",0)+1)
+                    if data.get("token"):app._on_health="ready";app._on_request_signature=None
             except (ValueError,TypeError,KeyError,AttributeError,IndexError):
                 app._on_error="Resposta del servidor incorrecta."
                 if action=="health":app._on_health="error"
-            app._on_next=time.monotonic()+.8
+            app._on_next=time.monotonic()+min(12,.8*2**getattr(app,"_on_retry",0))
     elif app._on_token and not getattr(app,"_on_invalid",False) and time.monotonic()>=app._on_next and not (app._on_state or {}).get("closed"):
         request(app,"state")
 def submit(app,m):
@@ -183,6 +237,35 @@ def draw_code(app,p,mouse):
     ac.btn(p,CODE_CANCEL,"Cancel·la",mouse)
     ac.btn(p,CODE_CONFIRM,"Confirma",mouse,len(app._on_code_draft)==6,True)
 
+def confirm_leave(app):
+    if getattr(app,"_on_token",""):app._on_confirm=True
+    else:leave(app)
+
+def room_status(app):
+    state=app._on_state or {}
+    if state.get("closed"):return "El rival ha sortit de la sala."
+    if app._on_error:return app._on_error
+    if getattr(app,"_on_retry",0):return "Connexió interrompuda. Reconnectant..."
+    online=state.get("online")
+    if online and state.get("joined") and not online[1-app._on_side]:return "Rival desconnectat temporalment. Esperant reconnexió."
+    return "Connexió activa" if state else ""
+
+def rematch_available(app):
+    state=app._on_state or {}
+    return ("rematch" in getattr(app,"_on_features",[]) and not state.get("closed") and (state.get("winner") is not None or state.get("draw")))
+
+def rematch_button(app,p,mouse,rect=REMATCH):
+    if rematch_available(app):
+        votes=app._on_state.get("rematch",[False,False]);ac.btn(p,rect,"Esperant rival" if votes[app._on_side] else "Revenja · canvia color",mouse,not votes[app._on_side] and not app._on_pending,True)
+
+def draw_leave(app,p,mouse):
+    if not getattr(app,"_on_confirm",False):return
+    pg=N["pygame"];shade=pg.Surface(p.surface.get_size(),pg.SRCALPHA);shade.fill((7,16,19,190));p.surface.blit(shade,(0,0))
+    ac.panel(p,(70,275,560,190),home.SIDE,home.GOLD)
+    p.text("Vols sortir de la sala?",350,298,25,home.IVORY,"bold",align="center")
+    p.text("El rival perdrà la sala si confirmes.",350,354,18,home.MUTED,align="center")
+    ac.btn(p,CANCEL,"Continua jugant",mouse);ac.btn(p,CONFIRM,"Surt",mouse,True,True)
+
 def draw(app):
     N["select_screen"](False);p=ac.painter();mouse=N["mouse_pos"]();k=app._on_kind
     if app.state=="ratlla_lobby":
@@ -192,11 +275,17 @@ def draw(app):
             p.text(app._on_code,350,270,54,home.IVORY,"bold",align="center")
             p.text("Comparteix el codi amb l'altre jugador.",350,360,22,home.IVORY,align="center")
             p.text("Esperant que entri el rival…",350,413,19,home.MUTED,align="center")
+            ac.btn(p,COPY,"Copia enllaç d’invitació",mouse,True,True)
+            try:
+                msg=str(N["js"].window.ratllaCopyResult)
+                if msg not in ("undefined","None",""):p.text(msg,350,499,14,home.MUTED,align="center",maxw=652)
+            except Exception:pass
         else:
             ac.btn(p,CREATE,"Crea una sala privada",mouse,not app._on_pending and app._on_health=="ready",True)
             ac.panel(p,INPUT,home.SIDE,home.GOLD)
             p.text(app._on_input or "Clica per introduir el codi",350,330,23,home.IVORY,align="center")
             ac.btn(p,JOIN,"Entra a la sala",mouse,len(app._on_input)==6 and not app._on_pending and app._on_health=="ready",True)
+            if getattr(app,"_on_resume",None) and app._on_resume["kind"]==k:ac.btn(p,RESUME,"Recupera la sala "+app._on_resume["code"],mouse,not app._on_pending and app._on_health=="ready",True)
         p.text("Partides amistoses · no donen punts",350,520,18,home.MUTED,align="center")
         pending=app._on_pending
         status=app._on_error or ("Iniciant el servidor de Render…" if pending=="health" else "Connectant amb el servidor…" if pending else "Servidor connectat" if app._on_health=="ready" else "")
@@ -207,6 +296,7 @@ def draw(app):
         if app._on_health=="error" and not pending and not app._on_token:ac.btn(p,CHECK,"Torna a comprovar",mouse,True,True)
         ac.btn(p,BACK,"Enrere",mouse)
         if app._on_code_open:draw_code(app,p,mouse)
+        draw_leave(app,p,mouse)
         return
     if app.state in ("ratlla_st_setup","ratlla_st_online"):
         original=app.state;g=app._st_game
@@ -223,6 +313,9 @@ def draw(app):
         if original=="ratlla_st_setup":
             ac.btn(p,st.AUTO,"Formació nova",mouse,not ready and not app._on_pending)
             ac.btn(p,st.START,"Confirma",mouse,not ready and not app._on_pending,True)
+        else:rematch_button(app,p,mouse)
+        p.text(room_status(app),36,664,13,home.MUTED,maxw=624)
+        draw_leave(app,p,mouse)
         return
     g=app._ac_board
     ac.base(p,home.TITLES[k]+" · En línia","Sala "+app._on_code+" · Partida amistosa")
@@ -244,13 +337,20 @@ def draw(app):
             if app._ac_selected is not None:ac.mark_point(p,k,app._ac_selected,home.GOLD)
     ac.panel(p,(24,571,652,112),home.SIDE,home.LINE)
     p.text(app._on_error or app._ac_notice or "Juga amb les regles normals.",36,590,21,ac.RED if app._on_error else home.IVORY,maxw=624)
-    p.text("No afecta la puntuació ni les classificacions.",36,640,17,home.MUTED)
+    p.text(room_status(app) or "No afecta la puntuació ni les classificacions.",36,640,17,home.MUTED,maxw=624)
     ac.btn(p,BACK,"Surt de la sala",mouse)
     if k=="go":ac.btn(p,PASS,"Passa",mouse,human and not g.winner and not g.draw and not app._on_pending)
+    rematch_button(app,p,mouse);draw_leave(app,p,mouse)
 def process(app,events):
     pg=N["pygame"]
     for e in events:
-        if e.type==pg.QUIT:leave(app);app.running=False;return
+        if e.type==pg.QUIT:app.running=False;return
+        if getattr(app,"_on_confirm",False):
+            if e.type==pg.KEYDOWN and e.key==pg.K_ESCAPE:app._on_confirm=False;return
+            if e.type==pg.MOUSEBUTTONDOWN and e.button==1:
+                if home.contains(CANCEL,e.pos):app._on_confirm=False;return
+                if home.contains(CONFIRM,e.pos):leave(app);return
+            continue
         if app.state=="ratlla_lobby" and getattr(app,"_on_code_open",False):
             if e.type==pg.KEYDOWN:
                 if e.key==pg.K_ESCAPE:app._on_code_open=False
@@ -265,12 +365,18 @@ def process(app,events):
                     for ch,r in zip(HEX,CODE_KEYS):
                         if home.contains(r,e.pos):code_key(app,ch);break
             continue
-        if e.type==pg.KEYDOWN and e.key in (pg.K_ESCAPE,pg.K_m):leave(app);return
+        if e.type==pg.KEYDOWN and e.key in (pg.K_ESCAPE,pg.K_m):confirm_leave(app);return
         if e.type!=pg.MOUSEBUTTONDOWN or e.button!=1:continue
         pos=e.pos
-        if home.contains(BACK,pos):leave(app);return
+        if home.contains(BACK,pos):confirm_leave(app);return
+        if rematch_available(app) and home.contains(REMATCH,pos) and not app._on_pending:
+            if not app._on_state.get("rematch",[False,False])[app._on_side]:request(app,"rematch")
+            return
         if app.state=="ratlla_lobby":
-            if app._on_token:continue
+            if app._on_token:
+                if home.contains(COPY,pos):N["js"].window.ratllaCopyInvite(app._on_kind,app._on_code);return
+                continue
+            if home.contains(RESUME,pos) and not app._on_pending and app._on_health=="ready" and getattr(app,"_on_resume",None):resume_room(app);return
             if home.contains(INPUT,pos):open_code(app);return
             if app._on_pending:continue
             if home.contains(CHECK,pos) and app._on_health=="error":
@@ -326,6 +432,13 @@ def install(namespace):
     App.menu_def=menu_def;App.process_menu=process_menu
     oldp,oldd,oldu,oldb=App.process,App.draw,App.update,App.bot_step
     def p(app,events):
+        if N["HAS_JS"] and not getattr(app,"_on_invite_checked",False):
+            app._on_invite_checked=True
+            try:
+                bridge();invite=json.loads(str(N["js"].window.ratllaInvite()))
+                if invite.get("kind") in KINDS and valid_code(invite.get("code")):
+                    app.kind=invite["kind"];open_lobby(app,invite["kind"],invite["code"]);return
+            except (ValueError,TypeError,AttributeError):pass
         if app.state in STATES:return process(app,events)
         if getattr(app,"_on_token",""):leave_state=app.state;leave(app);app.state=leave_state
         return oldp(app,events)
