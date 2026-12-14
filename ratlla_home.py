@@ -7,7 +7,7 @@ SIZE=(1080,850)
 GAMES=('morris','c4','chess','go','shogi','stratego','dino','mines')
 EXTERNAL_GAMES={
  'catan':('Catan','https://arcaro123.github.io/CORONA-CEGA/catan.html'),
- 'corona_cega':('Corona Cega','https://arcaro123.github.io/CORONA-CEGA/'),
+ 'corona_cega':('Kronos','https://arcaro123.github.io/CORONA-CEGA/'),
  'illa':("L’Illa Prohibida",'https://arcaro123.github.io/ratlla/illa-prohibida/')}
 
 TITLES=dict(morris='Tres en ratlla',c4='4 en ratlla',chess='Escacs',go='Go',shogi='Shogi',stratego='Stratego',dino='Dino Run',mines='Buscamines')
@@ -206,7 +206,7 @@ def external_cover(pg,key):
             poly([(x-15,y-4),(x,y-19),(x+15,y-4),(x+10,y-2),(x,y-12),(x-10,y-2)],mix(col,(255,235,185),.36),(59,50,37),1)
             draw.rect(surf,(58,53,43),(round(x-3),round(y+1),6,8))
     else:
-        # Corona Cega: stone chessboard, two concealed factions and a gilded crown.
+        # Kronos: stone chessboard, two concealed factions and a gilded crown.
         def pos(c,r): return (246+(c-4.5)*(29+r*1.7),25+r*23)
         outer=[pos(-.35,-.3),pos(9.35,-.3),pos(9.35,13.3),pos(-.35,13.3)]
         poly([(x+5,y+7) for x,y in outer],(12,27,30))
