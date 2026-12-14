@@ -47,15 +47,24 @@ function terrain(id,open=true){
  else if(id<=4)a+=portal(100,111,.98,id);
  else if(id<=8)a+=crystal(100,111,1.12,['#6dd5ac','#c6d6f3','#e5b971','#a1bfdc'][id-5]);
  else if(id<=12)a+=config(100,110,1,id);
- else if(id<=15)a+=nest(100,110,1,r);
- else if(id<=17)a+=workshop(100,111,.95);
- else if(id===20||id===23){a+=pond(100,113,.94,r);if(id===23)a+=rock(97,75,1.3)+P('M85 62H105Q99 82 106 93L112 108H80L91 92Q92 78 85 62Z','#9edcc7','#5c988b')+P('M94 67Q102 81 96 94L91 105','none','#e0f1cd',2)}
- else if(id===19){a+=pond(100,111,.85,r)+P('M62 112Q100 71 140 112V120Q100 87 62 120Z','#b4a57b','#6c7151',1.2)+P('M72 102L78 111M89 91L94 101M108 90L109 100M126 102L126 113','none','#74694d',2)}
- else if(id===21)a+=block(74,114,42,45,11)+rock(128,115,1)+P('M80 79H110M88 69V112','none','#e0ddba',1.1);
- else a+=fern(80,108,1.25,r)+fern(117,113,1.2,r)+rock(99,101,.85);
+ else if(id<=15){a+=config(100,111,.95,id)+P('M82 89L56 80 61 74 40 77 53 95 55 88 81 99Z','#b78fe2','#48395f',1.2)+P('M118 89L144 80 139 74 160 77 147 95 145 88 119 99Z','#b78fe2','#48395f',1.2)}
+ else if(id===16)a+=workshop(100,111,.95);
+ else if(id<=18){a+=block(65,118,65,21,12)+block(81,96,33,25,11)+E(102,68,17,8,'#e0a167')+E(102,66,12,5,'#cd633a')+P('M87 102L118 102M87 107L118 107','none','#d2ac70',2)}
+ else if(id===19){a+=block(68,118,60,14,10)+block(74,104,10,47,9)+block(115,104,10,47,9)+C(83,51,9,'#a8f3f5','#4f8297')+C(124,51,9,'#a8f3f5','#4f8297')+P('M83 51L96 63 102 45 110 64 124 51','none','#d8ffff',3)+E(101,114,22,10,'#78cfe5',.7)}
+ else if(id<=21){a+=block(77,118,43,9,10)+rock(91,104,1.2)+rock(112,112,.95)+P('M88 94L98 101 92 109','none','#e1e3cc',2)}
+ else {a+=rock(70,102,1.5)+rock(126,102,1.5)+P('M72 115V87Q73 56 100 56Q127 56 128 87V115Z','#7f927a','#435a4c',2)+P('M84 114V88Q84 71 100 71Q116 71 116 88V114Z','#142b2b')+P('M79 88Q78 65 100 62Q122 65 122 88','none','#b9bca1',2)}
  for(let i=0;i<5;i++){a+=foliage(24+i*36,127+r()*5,.48+r()*.25,r)}
  return a+'</svg>';
 }
 function pawn(color){return '<svg viewBox="0 0 42 57" xmlns="http://www.w3.org/2000/svg">'+E(21,51,17,4,'#081c15',.5)+P('M7 43Q9 38 14 36L16 26Q8 22 9 14Q10 3 21 3Q32 3 33 14Q34 22 26 26L28 36Q35 40 35 49Q21 55 7 49Z',color,'#233c30',1.7)+P('M21 4Q32 5 32 15Q32 22 25 26L28 37Q35 40 35 48Q29 52 21 52L21 43Q29 41 21 38L21 26Q27 21 27 14Q27 6 21 4Z','#17382f') .replace('fill="#17382f"','fill="#17382f" opacity=".24"')+P('M13 16Q12 8 20 7M16 29L13 38','none','#fff6d8',2)+'</svg>'}
-root.JungleArt={terrain,pawn};
+function creature(kind){
+ let a='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" aria-hidden="true"><defs><radialGradient id="shell" cx=".28" cy=".2" r=".8"><stop stop-color="#b8edb2"/><stop offset=".34" stop-color="#4fa99b"/><stop offset="1" stop-color="#173d52"/></radialGradient><linearGradient id="egg" x2=".7" y2="1"><stop stop-color="#ffd18a"/><stop offset=".5" stop-color="#c47536"/><stop offset="1" stop-color="#613f34"/></linearGradient><radialGradient id="adult" cx=".3" cy=".2" r=".85"><stop stop-color="#9d9fd8"/><stop offset=".42" stop-color="#455b8d"/><stop offset="1" stop-color="#202d4d"/></radialGradient></defs>'+E(32,56,25,6,'#081b1a',.6);
+ if(kind==='eggs'){a+=P('M13 44Q6 51 9 56Q23 50 32 57Q41 51 55 56Q58 48 49 43Z','#497b60','#1e453b',1.3)+P('M19 48Q9 37 18 18Q24 5 32 4Q44 5 48 21Q56 38 45 49Q32 57 19 48Z','url(#egg)','#553a32',1.4)+P('M17 25Q32 32 48 25M15 37Q32 44 50 37M22 15Q32 19 42 15','none','#315e59',3)+P('M23 18Q21 27 23 30','none','#ffe6ab',2)}
+ else if(kind==='young'||kind==='adults'){
+ const adult=kind==='adults',col=adult?'#3a507f':'#327c78',light=adult?'#a1a7d4':'#91d1a5';
+ for(let i=0;i<4;i++){const y=23+i*6,tip=6+i*2;a+=P('M25 '+y+'Q13 '+(y-5)+' '+tip+' '+(y+12),'none','#132c39',5)+P('M25 '+y+'Q13 '+(y-5)+' '+tip+' '+(y+12),'none',col,3)+P('M39 '+y+'Q51 '+(y-5)+' '+(64-tip)+' '+(y+12),'none','#132c39',5)+P('M39 '+y+'Q51 '+(y-5)+' '+(64-tip)+' '+(y+12),'none',col,3)}
+ a+=E(32,adult?22:26,adult?16:13,adult?20:15,adult?'url(#adult)':'url(#shell)')+P('M23 12Q32 21 41 12M21 21Q32 30 43 21M23 30Q32 37 41 30','none',light,1.7)+E(32,43,11,10,col)+E(27,42,3,2.4,adult?'#ffba67':'#c3ef9a')+E(37,42,3,2.4,adult?'#ffba67':'#c3ef9a')+P('M26 50Q28 54 30 50M34 50Q36 54 38 50','none','#c2d5be',1.8);
+ }return a+'</svg>';
+}
+root.JungleArt={terrain,pawn,creature};
 })(globalThis);
