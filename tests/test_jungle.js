@@ -48,6 +48,16 @@ place(q,0,14);place(q,4,15);J.tile(q,0).adults=1;J.drawThreat(q,'web1');assert.o
 J.tile(q,3).eggs=1;J.tile(q,3).young=1;J.tile(q,3).adults=1;assert.ok(J.use(q,0,3));assert.equal(J.tile(q,3).eggs+J.tile(q,3).young+J.tile(q,3).adults,0);
 assert.ok(J.use(q,0));assert.equal(q.actions,6);assert.ok(J.use(q,0,3,0,1));assert.equal(q.players[0].tile,3);assert.equal(q.players[1].tile,3);assert.ok(J.use(q,0));assert.equal(q.players[0].shield,1);J.tile(q,8).open=false;assert.ok(J.use(q,0,8));assert.equal(q.peek[8],J.tile(q,8).name);assert.equal(J.tile(q,8).open,false);assert.equal(q.players[0].gear.length,0);
 q.players[0].gear=['Bateria'];assert.ok(J.share(q,0,0,1));assert.equal(q.players[1].gear[0],'Bateria');assert.equal(q.actions,6);
+
+let ev=fixture();ev.tiles.forEach(t=>{t.eggs=t.young=t.adults=0});let e=J.tile(ev,9);e.eggs=2;J.drawThreat(ev,'hatch');assert.equal(ev.log[0].event,'hatch');assert.equal(ev.log[0].count,2);assert.equal(ev.log[0].tiles[0],9);
+J.drawThreat(ev,'grow');assert.equal(ev.log[0].event,'grow');assert.equal(ev.log[0].count,2);
+J.drawThreat(ev,'spawn');assert.equal(ev.log[0].event,'eggs');assert.equal(ev.log[0].count,2);
+J.drawThreat(ev,'grow');assert.equal(ev.log[0].event,'grow');assert.equal(ev.log[0].count,0);
+ev=fixture();place(ev,0,14);place(ev,4,15);J.tile(ev,0).young=2;J.drawThreat(ev,'move1');let moved=ev.log.find(x=>x.event==='move');assert.equal(moved.count,2);assert.ok(moved.tiles.includes(0)&&moved.tiles.includes(4));assert.ok(moved.msg.includes('est'));
+ev=fixture();place(ev,0,14);place(ev,4,15);J.tile(ev,0).adults=2;J.drawThreat(ev,'web1');assert.equal(ev.log.find(x=>x.event==='web').count,2);
+ev=fixture();J.drawThreat(ev,'emerge');assert.equal(ev.log.find(x=>x.event==='young').count,6);assert.ok(ev.log.some(x=>x.event==='zap'));
+ev=fixture();J.drawThreat(ev,'adult');assert.equal(ev.log.find(x=>x.event==='adults').count,4);
+ev=fixture();J.drawThreat(ev,'rise');assert.equal(ev.log[0].event,'rise');
 const art=Array.from({length:24},(_,i)=>A.terrain(i));assert.equal(new Set(art).size,24);
 assert.ok(art.every(x=>x.startsWith('<svg')&&x.endsWith('</svg>')&&!/NaN|undefined/.test(x)));
 assert.equal(new Set(['eggs','young','adults'].map(k=>A.creature(k))).size,3);
@@ -85,5 +95,5 @@ const sceneNodes=ids.board.querySelectorAll('[data-tile]').map(cell=>cell.childr
 const target=J.targets(ui.state(),'move')[0];ui.select('move');ui.perform('move',target);assert.equal(ui.state().players[0].tile,target);assert.equal(ui.state().actions,3);
 ui.select('explore');if(J.targets(ui.state(),'explore').length)ui.perform('explore',J.targets(ui.state(),'explore')[0]);
 assert.ok(ids.crystals.children.length===4);ui.state().deck=['egg'];ui.perform('end');assert.equal(ui.state().turn,1);
-ids.chatInput.value='<test>';ids.chatPlayer.value='1';ids.chatForm.onsubmit({preventDefault(){}});assert.equal(ids.chatbox.children.length,1);assert.equal(ids.chatbox.children[0].children[1].textContent,'<test>');
+assert.ok(ids.eventHistory.children.length>0);const evtState=ui.state();evtState.tiles.forEach(t=>{t.eggs=t.young=t.adults=0});J.tile(evtState,9).eggs=2;J.drawThreat(evtState,'hatch');J.drawThreat(evtState,'grow');ui.render();assert.equal(ids.eventHistory.children[0].children[1].children[0].textContent,'EVOLUCIÓ DE CRIES');assert.equal(ids.eventHistory.children[1].children[1].children[0].textContent,'ECLOSIÓ DELS OUS');assert.ok(ids.board.querySelectorAll('[data-tile]').find(x=>+x.dataset.tile===9).className.includes('event-pulse'));ids.chatInput.value='<test>';ids.chatPlayer.value='1';ids.chatForm.onsubmit({preventDefault(){}});assert.equal(ids.chatbox.children.length,1);assert.equal(ids.chatbox.children[0].children[1].textContent,'<test>');
 console.log('PASS: 100 simulations, '+turns+' turns, '+slides+' slides, '+rescues+' rescues; machines, equipment, webs, victory, defeat, UI and chat.');
