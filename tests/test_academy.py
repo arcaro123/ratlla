@@ -408,3 +408,37 @@ online.confirm_leave(app);app.draw()
 if os.environ.get("RATLLA_PROFILE_CAPTURE"):
     main.pygame.image.save(main.SCREEN,os.path.join(os.environ["RATLLA_PROFILE_CAPTURE"],"ratlla-online-sortida.png"))
 print("Phase 5 online lobby, board and leave modal renderer passed.")
+
+
+# External library cards must remain outside the native game list and open
+# exactly the intended URLs, including with a scaled display.
+import ratlla_home as home
+import ratlla_sidebar as sidebar
+assert len(home.GAMES)==8 and not set(home.GAMES)&set(home.EXTERNAL_GAMES)
+assert home.EXTERNAL_GAMES=={
+    "catan":("Catan","https://arcaro123.github.io/CORONA-CEGA/catan.html"),
+    "corona_cega":("Corona Cega","https://arcaro123.github.io/CORONA-CEGA/")}
+pg=main.pygame
+rs=home.rects()
+for key in home.EXTERNAL_GAMES:
+    r=pg.Rect(rs[key])
+    assert pg.Rect((0,0),home.SIZE).contains(r)
+    assert not any(r.colliderect(pg.Rect(rs[k])) for k in home.GAMES)
+assert not pg.Rect(rs["catan"]).colliderect(pg.Rect(rs["corona_cega"]))
+home.render(home.PygamePainter(pg,pg.Surface(home.SIZE)),"chess",0,0,0,None)
+app=main.App();app.state="main"
+opened=[]
+original=sidebar.open_external_game
+try:
+    sidebar.open_external_game=opened.append
+    for key in home.EXTERNAL_GAMES:
+        x,y=pg.Rect(rs[key]).center
+        ev=pg.event.Event(pg.MOUSEBUTTONDOWN,button=1,pos=(x*2,y*2))
+        assert not sidebar.route(pg,app,[ev],(0,0,436,1700),(0,0,2160,1700))
+    assert opened==list(home.EXTERNAL_GAMES)
+    app.state="play"
+    sidebar.route(pg,app,[ev],(0,0,436,1700),(0,0,2160,1700))
+    assert opened==list(home.EXTERNAL_GAMES)
+finally:
+    sidebar.open_external_game=original
+print("External Catan and Corona Cega library links, layout and scaled routing passed.")
