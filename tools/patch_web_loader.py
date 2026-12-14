@@ -10,6 +10,34 @@ assert '<div id="infobox">' in html and "</body>" in html and "</head>" in html
 # Keep Pygbag's original element: its Python/JS updates it during download,
 # package installation and the mandatory media gesture.
 html=html.replace('<html lang="en-us">','<html lang="ca">',1)
+# Register before the asynchronous Pygbag runtime can attach unload handlers.
+external_navigation="""
+<script id="ratlla-external-navigation">
+(() => {
+  const links = new Set([
+    "https://arcaro123.github.io/CORONA-CEGA/catan.html",
+    "https://arcaro123.github.io/CORONA-CEGA/"
+  ]);
+  let leaving = false;
+  window.addEventListener("beforeunload", event => {
+    if (leaving) event.stopImmediatePropagation();
+  }, true);
+  window.addEventListener("pageshow", () => { leaving = false; });
+  window.ratllaOpenExternal = url => {
+    if (!links.has(url)) return;
+    leaving = true;
+    try {
+      window.location.assign(url);
+    } catch (error) {
+      leaving = false;
+      throw error;
+    }
+  };
+})();
+</script>
+"""
+assert '<html lang="ca">' in html
+html=html.replace('<html lang="ca">','<html lang="ca">'+external_navigation,1)
 html=html.replace("<title>ratlla</title>","<title>RATLLA · Col·lecció d'estratègia</title>",1)
 html=html.replace("Loading, please wait ...","Carregant RATLLA…",1)
 html=html.replace('msg  = "Ready to start ! Please click/touch page"','msg  = "Ready to start ! Please click/touch page"',1)
