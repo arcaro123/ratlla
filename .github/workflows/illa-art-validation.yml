@@ -1,0 +1,55 @@
+name: Validacio edicio pintada
+on:
+  push:
+    branches: [illa-art-pintat-validacio]
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save playwright
+      - run: npx playwright install --with-deps chromium
+      - name: Validate game graphics and actions
+        run: |
+          mkdir -p captures
+          node <<'JS'
+          const {chromium}=require('playwright');
+          const path=require('path');
+          const assert=require('node:assert/strict');
+          (async()=>{
+            const browser=await chromium.launch({headless:true});
+            const page=await browser.newPage({viewport:{width:1700,height:1250},deviceScaleFactor:1});
+            const errors=[];page.on('pageerror',e=>errors.push(e.message));
+            await page.goto('file://'+path.resolve('web/illa-prohibida/index.html'));
+            await page.waitForFunction(()=>document.documentElement.dataset.islandArt==='painted');
+            await page.locator('#roleOptions .role-option').nth(1).click();
+            await page.locator('#roleOptions .role-option').nth(2).click();
+            await page.locator('#roleStart').click();
+            await page.waitForSelector('#board .tile .painted-sprite');
+            const check=await page.evaluate(()=>{
+              const nodes=[...document.querySelectorAll('.painted-sprite')];
+              return {count:nodes.length,ids:new Set(nodes.map(x=>x.dataset.paintedId)).size,visible:nodes.every(x=>getComputedStyle(x).display==='block'&&getComputedStyle(x).backgroundImage.includes('painted-row-')),flooded:document.querySelectorAll('.tile.flooded').length,sea:getComputedStyle(document.getElementById('board')).backgroundImage.includes('painted-sea.avif'),pawns:document.querySelectorAll('#board [data-pawn]').length};
+            });
+            assert.deepEqual(check,{count:24,ids:24,visible:true,flooded:6,sea:true,pawns:2});
+            await page.evaluate(()=>document.querySelectorAll('.toast-close').forEach(x=>x.click()));
+            await page.screenshot({path:'captures/partida.png',fullPage:true,animations:'disabled'});
+            await page.locator('#board').screenshot({path:'captures/tauler.png',animations:'disabled'});
+            const before=await page.evaluate(()=>s.players[s.turn].pos);
+            await page.locator('#board .tile.target').first().click();
+            assert.notEqual(await page.evaluate(()=>s.players[s.turn].pos),before);
+            assert.equal(await page.evaluate(()=>s.actions),2);
+            assert.deepEqual(errors,[]);
+            console.log('PASS: 24 raster islands, sea, flooded tiles, pawns, movement, no page errors');
+            await browser.close();
+          })().catch(e=>{console.error(e);process.exit(1)});
+          JS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: illa-edicio-pintada-captures
+          path: captures/
