@@ -14,10 +14,11 @@ const names=['Embarcador','Mirador del vent','Torre de pedra','Bosc dels ecos','
 const coords=[];for(let y=0;y<6;y++)for(let x=0;x<6;x++)if((y===0||y===5)?x>=2&&x<=3:(y===1||y===4)?x>=1&&x<=4:true)coords.push([x,y]);
 // Classic island shape: rows 2,4,6,6,4,2 = 24.
 function shuffle(a,rng){a=[...a];for(let i=a.length-1;i>0;i--){let j=Math.floor(rng()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
-function create(count=2,difficulty=0,rng=Math.random){
+function create(count=2,difficulty=0,rng=Math.random,chosen=null){
  if(![2,3,4].includes(count)||!Number.isInteger(difficulty)||difficulty<0||difficulty>3)throw Error('Configuració incorrecta');
  const ids=shuffle(names.map((_,i)=>i),rng),tiles=ids.map((id,i)=>({id,name:names[id],x:coords[i][0],y:coords[i][1],state:0,treasure:id>=6&&id<=13?treasures[Math.floor((id-6)/2)]:null}));
- const playerRoles=shuffle(roles.map((_,i)=>i),rng).slice(0,count);
+ if(chosen!==null&&(!Array.isArray(chosen)||chosen.length!==count||new Set(chosen).size!==count||chosen.some(x=>!Number.isInteger(x)||x<0||x>=roles.length)))throw Error('Exploradors no vàlids');
+ const playerRoles=chosen===null?shuffle(roles.map((_,i)=>i),rng).slice(0,count):[...chosen];
  const s={tiles,players:playerRoles.map(role=>({role,pos:roles[role].start,hand:[]})),turn:0,round:1,actions:3,water:[0,1,2,3][difficulty],found:[],flood:shuffle(ids,rng),floodDiscard:[],deck:[],discard:[],phase:'actions',status:'playing',reason:'',rescue:[],log:[],eventSeq:0,flown:false,engineerBonus:false,navBonus:false,rng};
  let cards=shuffle([...treasures.flatMap(t=>Array(5).fill(t)),...Array(3).fill('Helicòpter'),...Array(2).fill('Sacs')],rng);
  for(const p of s.players)p.hand=cards.splice(0,2);
