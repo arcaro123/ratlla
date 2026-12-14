@@ -135,6 +135,11 @@ jobs:
           PY
           python tools/patch_web_loader.py "$RUNNER_TEMP/ratlla/build/web/index.html" "$RUNNER_TEMP/ratlla/assets"
           cp STRATEGO_ART.md "$RUNNER_TEMP/ratlla/build/web/STRATEGO_ART.md"
+      - name: Prepare independent cooperative game
+        run: |
+          node --check web/illa-prohibida/engine.js
+          cp -R web/illa-prohibida "$RUNNER_TEMP/ratlla/build/web/illa-prohibida"
+          test -s "$RUNNER_TEMP/ratlla/build/web/illa-prohibida/index.html"
       - name: Deploy to GitHub Pages
         uses: peaceiris/actions-gh-pages@v4
         with:
