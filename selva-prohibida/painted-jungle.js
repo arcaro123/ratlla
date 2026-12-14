@@ -47,7 +47,34 @@ function machine(id){
  }
  return svg(a)
 }
-function camp(){let a=plate(100,111,.86)+P('M65 107V83L99 58 134 83V107L100 120Z','url(#metal)','#b4c29e',1.4)+P('M64 83L99 58 135 83 100 96Z','#8d9f85','#c7d2a4',1.4)+P('M89 105V89L100 84 110 89V113Z','#264c41','#7c9a82')+P('M72 91L82 87V100L72 104ZM118 87L128 91V104L118 100Z','#a0e6c6','#4f7c68')+P('M100 58V42L116 45 100 49','none','#e6ce93',2)+C(100,42,2,'#dbe6b2')+P('M73 113L100 124 127 113','none','#c4d2a5',1.7);return svg(a)}
+function camp(){
+ const defs='<linearGradient id="roof" x1="0" y1="0" x2=".8" y2="1"><stop stop-color="#f8eaca"/><stop offset=".38" stop-color="#d8d1b3"/><stop offset=".72" stop-color="#909982"/><stop offset="1" stop-color="#53665a"/></linearGradient><linearGradient id="wall" x1="0" y1="0" x2="1" y2=".6"><stop stop-color="#adbaa0"/><stop offset=".48" stop-color="#d3cfaa"/><stop offset="1" stop-color="#566c60"/></linearGradient><linearGradient id="glass" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#d4fff0"/><stop offset=".2" stop-color="#8fdfcb"/><stop offset=".65" stop-color="#357e79"/><stop offset="1" stop-color="#143f42"/></linearGradient><linearGradient id="door" x1="0" y1="0" x2=".7" y2="1"><stop stop-color="#566e63"/><stop offset="1" stop-color="#183932"/></linearGradient>';
+ let a=E(100,126,56,11,'url(#shadow)')+plate(100,117,1.02);
+ // Octagonal shelter, solid base, separate panelled front and shaded flank.
+ a+=P('M49 105L49 78 66 66 132 66 151 78 151 105 136 120 65 120Z','#35483c','#293b31',1.8);
+ a+=P('M49 78L66 86V110L49 100Z','#7c8f76','#3d5646',1.2)+P('M66 86H134V115H66Z','url(#wall)','#536653',1.3)+P('M134 86L151 78V100L134 115Z','#5c7869','#384e44',1.3);
+ a+=P('M48 78L58 65 76 48 124 48 143 65 152 78 134 88H66Z','url(#roof)','#445a4d',1.5);
+ a+=P('M58 65L76 48H124L143 65 128 72H72Z','#c6cfb0','#737f6a',1.1)+P('M48 78L58 65 72 72 66 88Z','#a0ac90','#657661',1)+P('M143 65L152 78 134 88 128 72Z','#6e8373','#536a5b',1.1)+P('M72 72H128L134 88H66Z','url(#roof)','#687766',1.1);
+ // Roof cladding and fasteners.
+ for(const d of ['M78 50L73 65','M90 49L87 64','M110 49L113 64','M122 50L127 65','M79 73L76 86','M91 73L90 86','M109 73L110 86','M121 73L124 86'])a+=P(d,'none','#687c6e',.8);
+ a+=P('M68 87H132','none','#ffdc91',2.4)+P('M50 78L65 86M135 86L150 78','none','#d8bc78',1.7);
+ // Panoramic windows with reflections and copper-gold bezels.
+ for(const x of [70,112]){
+ a+=group(x,92,P('M0 0H19V18H0Z','#3c5a4d','#bda875',2)+P('M2 2H17V16H2Z','url(#glass)','#193e3c',.8)+P('M3 3L10 3 3 12ZM8 16L17 5V11L13 16Z','#d4fff04b')+P('M10 2V16','none','#506d5e',1)+P('M2 14H17','none','#b8f5d2',.7));
+ }
+ a+=P('M91 116V91L95 87H105L109 91V116Z','url(#gold)','#485748',1.2)+P('M93 115V92L97 89H103L107 92V115Z','url(#door)','#203c35',1)+P('M100 92V115','none','#b0c6a9',.8)+P('M96 98L104 98 100 104Z','#9bf4d5','#d1ffea',.7);
+ a+=P('M51 83L63 88V101L51 95Z','url(#glass)','#c7b784',1.6)+P('M137 88L149 83V95L137 101Z','url(#glass)','#b9ac79',1.3);
+ // Entry stairs, illuminated panels and two bollards.
+ for(let i=0;i<4;i++){const y=116+i*3,x=86-i*2;a+=P('M'+x+' '+y+'H'+(200-x)+'L'+(202-x)+' '+(y+2)+'H'+(x-2)+'Z','url(#stone)','#455d4c',.7)+P('M96 '+(y+1)+'H104','none','#8ee9ce',1.1)}
+ for(const x of [81,119])a+=group(x,112,P('M-3 6V-7L0 -10 3 -7V6Z','url(#metal)','#4c5c48',.8)+P('M-2 -6H2V-1H-2Z','#ffe4a0','#fff2c3',.6));
+ // Rooftop ventilation, antenna and expedition pennant.
+ a+=E(100,49,20,7,'url(#metal)','#dfd1a1',1.2)+P('M80 49V45Q100 36 120 45V49Q100 58 80 49Z','url(#metal)','#5b6b57',1)+E(100,44,20,7,'url(#gold)','#ded2a0',1)+E(100,44,14,4,'#366657','#a7ecd0',1.4)+E(100,44,7,2.4,'#9fddbc');
+ a+=P('M100 43V15','none','#c9b57a',2)+C(100,14,2,'#f3d9a1','#7e7654',.6)+P('M101 17Q110 13 119 18L126 16 122 22 126 26Q113 23 101 27Z','#e7d8aa','#8f8967',.7)+P('M110 18L114 23H106Z','#4a8874')+P('M132 64V42','none','#9db09d',1.5)+C(132,41,2,'#b3f4db','#637f6c',.8)+P('M139 68V54','none','#a9b5a0',1.1)+C(139,53,1.6,'#ffd898');
+ // Small surface details, moss around the foundation and walkway.
+ for(const [x,y] of [[53,103],[57,106],[62,111],[138,109],[143,105],[147,100],[65,119],[133,119]]){a+=E(x,y,4.6,2.2,'#426447')+E(x-1,y-1,2.6,1.3,'#8eaa65')}
+ for(const [x,y] of [[71,83],[83,83],[117,83],[129,83],[60,73],[140,73],[70,113],[130,113]])a+=C(x,y,.8,'#e1d7b6','#657964',.4);
+ return svg(a,defs)
+}
 function workshop(){let a=plate(100,111,.9)+P('M66 103V65L100 47 135 65V103L100 119Z','url(#stone)','#c8c0a1',1.2)+P('M66 65L100 47 135 65 100 82Z','url(#metal)','#e0d2a2',1.4)+P('M79 104V77L97 85V113Z','#243b34','#a7b29b')+P('M109 87L124 80V100L109 106Z','#8db6a0','#d3e2be',1.2)+P('M75 68L100 56 125 68M100 56V74','none','#d5dfbb',2)+P('M66 93L79 99M100 96L135 80','none','#7a856f',1.2)+P('M135 105L147 98 157 104 144 114Z','url(#gold)','#99966f')+P('M135 105V115L144 121 144 114Z','#7e7450')+P('M144 114L157 104V115L144 121Z','#5c604b');return svg(a)}
 function portalEffect(id){
  const col=['#c9ef9c','#9ad9ef','#b3e4a0','#c7b9f4'][id-1]||'#b9efb2';
