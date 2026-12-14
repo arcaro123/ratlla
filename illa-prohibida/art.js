@@ -66,24 +66,43 @@ function pawn(color){
 }
 function terrain(id){
  const p=palettes[id];if(!p)return '';
- const [sky,hill,shadow,land]=p;
- let a='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 120" aria-hidden="true">';
- a+=path('M4 78L23 45 64 24 105 27 142 47 157 74 142 101 101 115 56 110 18 98Z','#071d2a','none');
- a+=path('M5 68L23 40 64 19 105 22 141 41 155 68 142 92 101 106 56 102 18 88Z','#786c50','#364e49',2);
- a+=path('M5 68L18 79 56 94 101 99 142 86 155 68V79L142 92 101 106 56 102 18 88Z','#5a5844','#344d4a');
- a+=path('M6 67L25 39 64 18 103 20 140 40 154 66 138 80 101 94 56 90 19 77Z',land,'#dbc89b',2);
- a+=path('M12 65L29 43 65 25 103 27 133 44 146 65 135 75 99 86 56 83 25 71Z',hill,'none');
- for(let i=0;i<12;i++){let x=25+(i*37+id*13)%108,y=51+(i*13+id*7)%29;a+=path('M'+x+' '+y+'l3 -2 4 2 -2 2Z',i%3===0?sky:shadow,'none')}
- // Put the actual structures above a dimensional terrain base, with no rectangular sky.
- let source=scenic(id); // the structure is extracted from the rendered vector after its common landscape.
- const marker=path('M0 103Q35 72 76 86Q114 72 160 99V120H0Z',land);
- const pos=source.indexOf(marker);
+ const [sky,hill,shadow,land]=p, key='isle'+id;
+ let n=(id+1)*3571;const rand=()=>{n=(Math.imul(n,1664525)+1013904223)>>>0;return n/4294967296};
+ const pts=[];for(let i=0;i<32;i++){const a=i*Math.PI/16,rad=.91+rand()*.16;pts.push([80+Math.cos(a)*72*rad,65+Math.sin(a)*31*rad])}
+ const coast=pts.map((q,i)=>(i?'L':'M')+q.map(v=>v.toFixed(1)).join(' ')).join('')+'Z';
+ const side=pts.map((q,i)=>(i?'L':'M')+q[0].toFixed(1)+' '+(q[1]+11).toFixed(1)).join('')+'Z';
+ let a='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 120" aria-hidden="true"><defs>'+
+ '<linearGradient id="'+key+'rock" x1="0" y1="0" x2=".15" y2="1"><stop stop-color="#ab9e80"/><stop offset=".45" stop-color="#716d59"/><stop offset="1" stop-color="#3c4842"/></linearGradient>'+
+ '<radialGradient id="'+key+'earth" cx=".28" cy=".2" r=".95"><stop stop-color="'+sky+'"/><stop offset=".43" stop-color="'+hill+'"/><stop offset="1" stop-color="'+shadow+'"/></radialGradient>'+
+ '<linearGradient id="'+key+'sand" x2=".6" y2="1"><stop stop-color="#f0d7a1"/><stop offset=".55" stop-color="'+land+'"/><stop offset="1" stop-color="#8f8b65"/></linearGradient>'+
+ '<clipPath id="'+key+'clip"><path d="'+coast+'"/></clipPath>'+
+ '<clipPath id="'+key+'side"><path d="'+side+'"/></clipPath></defs>';
+ a+='<ellipse cx="80" cy="93" rx="74" ry="19" fill="#122d3b" opacity=".27"/>';
+ a+='<path d="'+side+'" fill="url(#'+key+'rock)" stroke="#343e38" stroke-width="1"/>';
+ // Stone strata and irregular cracks on the raised cliff.
+ a+='<g clip-path="url(#'+key+'side)">';
+ for(let i=0;i<46;i++){let x=10+rand()*140,y=77+rand()*35,dy=2+rand()*7;a+=path('M'+x.toFixed(1)+' '+y.toFixed(1)+'l'+(rand()*9-4).toFixed(1)+' '+dy.toFixed(1)+' '+(rand()*9-4).toFixed(1)+' '+(1+rand()*4).toFixed(1),'none',i%3===0?'#aaa187':'#4b5148',.6+rand()*.7)}
+ a+='</g><path d="'+coast+'" fill="url(#'+key+'sand)" stroke="#c5bd92" stroke-width="1.2"/>';
+ a+='<g clip-path="url(#'+key+'clip)"><g transform="translate(80 65) scale(.91 .89) translate(-80 -65)"><path d="'+coast+'" fill="url(#'+key+'earth)" stroke="#777c54" stroke-width="1.4"/></g>';
+ // Fine organic foliage and weathered ground texture, deterministic per location.
+ for(let i=0;i<115;i++){
+  const x=10+rand()*140,y=32+rand()*66,w=.4+rand()*2.2,hh=.25+rand()*1.1;
+  const col=i%5===0?sky:i%3===0?land:i%3===1?shadow:'#526c4b';
+  a+='<ellipse cx="'+x.toFixed(1)+'" cy="'+y.toFixed(1)+'" rx="'+w.toFixed(1)+'" ry="'+hh.toFixed(1)+'" fill="'+col+'" opacity="'+(.25+rand()*.38).toFixed(2)+'"/>';
+ }
+ // Coastal foam and small light-colored pebbles.
+ for(let i=0;i<19;i++){const q=pts[(i*7)%pts.length],x=80+(q[0]-80)*.93,y=65+(q[1]-65)*.93;a+=path('M'+(x-1.6).toFixed(1)+' '+y.toFixed(1)+'l3 -1','none','#f5e1b5',.65)}
+ a+='</g>';
+ // Preserve the individually drawn landmarks, without their rectangular sky.
+ let source=scenic(id),marker=path('M0 103Q35 72 76 86Q114 72 160 99V120H0Z',land),pos=source.indexOf(marker);
  let details=pos<0?'':source.slice(pos+marker.length,source.lastIndexOf('<path d="M0 119H160"'));
- // Original drawings use a full landscape coordinate space. Scale them into the tile footprint.
- // Water and ground paths are clipped to the island silhouette, while elevated buildings remain visible.
- const clip='terrainclip'+id;
- a+='<defs><clipPath id="'+clip+'"><path d="M4 0H156V69L138 83 101 95 56 92 18 80 4 67Z"/></clipPath></defs>';
- a+='<g clip-path="url(#'+clip+')" transform="translate(12 -3) scale(.85 .88)">'+details+'</g>';
+ const clip=key+'details';
+ a+='<defs><clipPath id="'+clip+'"><path d="M6 0H154V72L138 85 104 96 55 94 18 82 6 69Z"/></clipPath></defs>';
+ a+='<ellipse cx="81" cy="81" rx="37" ry="9" fill="#263e35" opacity=".2"/><g clip-path="url(#'+clip+')" transform="translate(12 -3) scale(.85 .88)">'+details+'</g>';
+ // Organic bushes and tree shadows in the foreground, without hiding landmarks.
+ if(![0,4,10,11,12,13,14,16,19,21].includes(id)){
+  for(let i=0;i<5;i++){let x=i%2?124+rand()*13:19+rand()*15,y=64+rand()*17,r=2+rand()*3;a+='<ellipse cx="'+(x+2).toFixed(1)+'" cy="'+(y+2).toFixed(1)+'" rx="'+(r+1).toFixed(1)+'" ry="2" fill="#293d31" opacity=".4"/>'+circle(x.toFixed(1),y.toFixed(1),r.toFixed(1),'#40644a')+circle((x-1).toFixed(1),(y-1).toFixed(1),(r*.55).toFixed(1),'#92a56a')}
+ }
  return a+'</svg>';
 }
 root.IslandArt={scenic,terrain,relic,portrait,pawn};
