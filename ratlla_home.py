@@ -1,5 +1,6 @@
 """Phase 1 only: shared library layout and Pygame drawing adapter."""
 import os
+import math
 from datetime import datetime
 
 SIZE=(1080,850)
@@ -24,11 +25,11 @@ ASSETS=os.path.join(os.path.dirname(os.path.abspath(__file__)),'assets','home')
 
 def rects():
     result={k:(12,193+i*56,194,48) for i,(k,_) in enumerate(NAV)}
-    # Equal horizontal cards, arranged in two strategy rows and one arcade row.
-    result.update({k:(240+(i%3)*274,419+(i//3)*119,260,108) for i,k in enumerate(GAMES[:6])})
+    # Eight strategy games (including the two external games), same-size cards.
+    strategy=GAMES[:6]+tuple(EXTERNAL_GAMES)
+    result.update({k:(240+(i%3)*274,365+(i//3)*98,260,92) for i,k in enumerate(strategy)})
     result['stats']=(12,727,194,62)
-    result.update({'dino':(240,674,260,108),'mines':(514,674,260,108), 'play':(258,302,124,44), 'continue':(390,302,145,44),'guide':(258,354,200,26)})
-    result.update({'catan':(788,674,260,50),'corona_cega':(788,732,260,50)})
+    result.update({'dino':(240,683,260,92),'mines':(514,683,260,92), 'play':(258,263,124,39), 'continue':(390,263,145,39),'guide':(258,305,200,26)})
     return result
 
 def contains(r,pos):
@@ -92,47 +93,32 @@ def render(p,selected,points,slots,achievements,slot,mouse=(-1,-1),hover=None,pr
     p.rect((858,33,190,45),SIDE,LINE); p.circle((878,55),9,None,GOLD,2); p.circle((878,55),5,None,GOLD,1); p.text(f'{points:,}'.replace(',','.')+' PTS',1035,45,19,GOLD,'bold',align='right',maxw=140)
     p.line((240,94),(1048,94),LINE,1)
     # Hero: artwork is an independent crop; text and controls remain live.
-    p.rect((240,108,808,282),BG); p.image(selected+'_hero.jpg',(538,113,505,272)); p.rect((240,108,808,282),None,GOLD,1)
-    p.rect((240,108,4,282),GOLD)
+    p.rect((240,108,808,230),BG); p.image(selected+'_hero.jpg',(538,113,505,220)); p.rect((240,108,808,230),None,GOLD,1)
+    p.rect((240,108,4,230),GOLD)
     p.text('JOC DESTACAT  /  '+('ESTRATÈGIA' if selected in GAMES[:6] else 'ARCADE'),258,127,12,GOLD,'bold',maxw=276)
     p.text(TITLES[selected],258,155,40,IVORY,'serif',maxw=288)
-    for i,line in enumerate(DESC[selected]): p.text(line,258,218+i*24,16,IVORY if i==0 else MUTED,'bold' if i==0 else 'sans',maxw=284)
+    for i,line in enumerate(DESC[selected]): p.text(line,258,202+i*18,15,IVORY if i==0 else MUTED,'bold' if i==0 else 'sans',maxw=284)
     for k,label,primary in [('play','JUGAR  ›',True),('continue','CONTINUAR',False)]:
         if k=='continue' and slot is None: continue
         r=rs[k]; t=intensity(k); fill=mix(GOLD,(220,185,126),t*.55) if primary else mix(SIDE,ACTIVE,t); fill=mix(fill,SIDE,.22) if pressed and contains(r,mouse) else fill
-        p.rect(r,fill,GOLD); p.text(label,r[0]+r[2]//2,r[1]+13,15,SIDE if primary else IVORY,'bold',align='center',maxw=r[2]-12)
-    icon(p,'guide',258,357,MUTED); p.text('Com es juga',285,359,14,IVORY if intensity('guide') else MUTED,'sans')
-    p.text('ESTRATÈGIA',240,399,12,GOLD,'bold'); p.text('06 JOCS',1048,399,11,MUTED,'bold',align='right')
+        p.rect(r,fill,GOLD); p.text(label,r[0]+r[2]//2,r[1]+10,15,SIDE if primary else IVORY,'bold',align='center',maxw=r[2]-12)
+    icon(p,'guide',258,307,MUTED); p.text('Com es juga',285,309,14,IVORY if intensity('guide') else MUTED,'sans')
+    p.text('ESTRATÈGIA',240,345,12,GOLD,'bold'); p.text('08 JOCS',1048,345,11,MUTED,'bold',align='right')
     def game_card(k):
-        x,y,w,h=rs[k]; t=intensity(k); chosen=k==selected; edge=GOLD if chosen else mix(LINE,GOLD,t)
+        x,y,w,h=rs[k]; t=intensity(k); chosen=k==selected; external=k in EXTERNAL_GAMES
+        edge=GOLD if chosen else mix(LINE,GOLD,t)
         p.rect((x,y,w,h),mix(SIDE,ACTIVE,t*.55))
         p.image(k+'_card.jpg',(x+3,y+3,123,h-6))
         p.rect((x,y,w,h),None,edge,2 if chosen else 1)
-        p.text('ESTRATÈGIA' if k in GAMES[:6] else 'ARCADE',x+137,y+14,10,GOLD,'bold',maxw=114)
-        p.text(TITLES[k],x+137,y+33,22,IVORY,'serif',maxw=114)
-        p.text('Seleccionat' if chosen else 'Veure joc  ›',x+137,y+77,12,GOLD if chosen else MUTED,maxw=114)
-    for k in GAMES[:6]: game_card(k)
-    p.text('ARCADE',240,654,12,GOLD,'bold'); p.text('02 JOCS',774,654,11,MUTED,'bold',align='right')
-    p.text('ALTRES JOCS',788,654,12,GOLD,'bold'); p.text('02 JOCS',1048,654,11,MUTED,'bold',align='right')
+        p.text('ESTRATÈGIA' if external or k in GAMES[:6] else 'ARCADE',x+137,y+10,10,GOLD,'bold',maxw=114)
+        p.text(EXTERNAL_GAMES[k][0] if external else TITLES[k],x+137,y+27,22,IVORY,'serif',maxw=114)
+        p.text('Obrir joc  ›' if external else 'Seleccionat' if chosen else 'Veure joc  ›',x+137,y+64,12,GOLD if chosen or t>0 else MUTED,maxw=114)
+    for k in GAMES[:6]+tuple(EXTERNAL_GAMES): game_card(k)
+    p.text('ARCADE',240,663,12,GOLD,'bold'); p.text('02 JOCS',1048,663,11,MUTED,'bold',align='right')
     for k in GAMES[6:]: game_card(k)
-    for k,(label,url) in EXTERNAL_GAMES.items():
-        x,y,w,h=rs[k]; t=intensity(k)
-        p.rect((x,y,w,h),mix(SIDE,ACTIVE,t*.75),mix(LINE,GOLD,t))
-        p.rect((x+4,y+4,44,h-8),BG,LINE)
-        cx,cy=x+26,y+25
-        if k=='catan':
-            points=((cx-14,cy),(cx-7,cy-12),(cx+7,cy-12),(cx+14,cy),(cx+7,cy+12),(cx-7,cy+12))
-            for i,a in enumerate(points): p.line(a,points[(i+1)%6],GOLD,2)
-            p.line((cx-6,cy+5),(cx-6,cy-2),IVORY,2); p.line((cx-8,cy-2),(cx,cy-9),IVORY,2); p.line((cx,cy-9),(cx+8,cy-2),IVORY,2); p.line((cx+6,cy-2),(cx+6,cy+5),IVORY,2); p.line((cx-6,cy+5),(cx+6,cy+5),IVORY,2)
-        else:
-            points=((cx-14,cy-8),(cx-8,cy+7),(cx+8,cy+7),(cx+14,cy-8),(cx+5,cy-1),(cx,cy-12),(cx-5,cy-1),(cx-14,cy-8))
-            for a,b in zip(points,points[1:]): p.line(a,b,GOLD,2)
-            p.line((cx-8,cy+11),(cx+8,cy+11),GOLD,2)
-        p.text(label,x+58,y+4,20,IVORY,'serif',maxw=174)
-        p.text('Obrir joc web  ›',x+58,y+28,12,GOLD if t>0 else MUTED,maxw=174)
 
     p.line((240,794),(1048,794),LINE,1); p.text('Selecciona un joc · Retorn per jugar',240,810,13,MUTED); p.text(f'{slots} partides desades  /  {achievements} assoliments',1048,810,13,MUTED,align='right',maxw=390)
-    if selected=='stratego':p.text('Foto: AWFly · CC BY-SA 4.0 · retall',1045,377,10,IVORY,align='right')
+    if selected=='stratego':p.text('Foto: AWFly · CC BY-SA 4.0 · retall',1040,320,10,IVORY,align='right')
 
 def stratego_art(p,r):
     x,y,w,h=r
@@ -147,6 +133,105 @@ def stratego_art(p,r):
                 p.text("?" if i<2 else str((i+j)%10+1),ox+j*cell+cell//2,oy+i*cell+max(1,cell//6),max(8,cell//2),IVORY,"bold",align="center")
     for j in (2,3,5,6):
         p.rect((ox+j*cell,oy+2*cell,cell,2*cell),(39,81,106),LINE)
+
+
+def external_cover(pg,key):
+    """Illustrated board-game covers, rendered once and cached at native size."""
+    w,h=492,344
+    surf=pg.Surface((w,h))
+    draw=pg.draw
+    def poly(points,fill,outline=None,width=1):
+        pts=[(round(x),round(y)) for x,y in points]
+        draw.polygon(surf,fill,pts)
+        if outline is not None: draw.polygon(surf,outline,pts,width)
+    def line(points,color,width=1):
+        draw.lines(surf,color,False,[(round(x),round(y)) for x,y in points],width)
+    def oval(r,c): draw.ellipse(surf,c,tuple(round(x) for x in r))
+    def dot(x,y,r,c): draw.circle(surf,c,(round(x),round(y)),r)
+    # Subtle radial lighting and a framed, tabletop composition.
+    for y in range(h):
+        t=y/(h-1)
+        a,b=((40,88,103),(10,40,52)) if key=='catan' else ((64,88,83),(16,34,40))
+        draw.line(surf,mix(a,b,t),(0,y),(w,y))
+    if key=='catan':
+        # The island: nineteen hexes, sea, varied resource terrain and wooden settlements.
+        for i in range(22):
+            y=12+i*16
+            x=(i*89)%450-30
+            line([(x,y),(x+31,y-3),(x+62,y)],(64,112,118),1)
+        r=39
+        tiles=[(0,-2),(1,-2),(2,-2),(-1,-1),(0,-1),(1,-1),(2,-1),(-2,0),(-1,0),(0,0),(1,0),(2,0),(-2,1),(-1,1),(0,1),(1,1),(-2,2),(-1,2),(0,2)]
+        terrains=[0,2,1,3,1,4,0,2,0,5,3,2,4,1,0,4,2,3,1]
+        colors=[(72,113,63),(177,140,60),(100,148,80),(157,79,49),(119,126,133),(202,177,116)]
+        centers=[]
+        for (q,a),kind in zip(tiles,terrains):
+            x=246+math.sqrt(3)*r*(q+a/2); y=168+1.5*r*a*.88
+            centers.append((x,y))
+            pts=[(x+r*math.cos(math.radians(30+i*60)),y+r*.88*math.sin(math.radians(30+i*60))) for i in range(6)]
+            poly([(px+2,py+5) for px,py in pts],(25,49,46))
+            c=colors[kind]; poly(pts,c,(224,194,123),3)
+            for i in range(9):
+                dx=(i*17+kind*9)%37-18; dy=(i*11+kind*7)%29-14
+                if kind==0:
+                    poly([(x+dx-7,y+dy+7),(x+dx,y+dy-11),(x+dx+7,y+dy+7)],(39,81,48))
+                    line([(x+dx,y+dy+7),(x+dx,y+dy+11)],(106,84,51),2)
+                elif kind==1:
+                    line([(x+dx,y+dy+5),(x+dx+3,y+dy-5)],(236,199,101),2)
+                elif kind==2:
+                    dot(x+dx,y+dy,3,(171,185,115))
+                elif kind==3:
+                    draw.rect(surf,(197,118,76),(round(x+dx),round(y+dy),7,4))
+                elif kind==4:
+                    poly([(x+dx-5,y+dy+5),(x+dx+1,y+dy-5),(x+dx+7,y+dy+5)],(170,173,170),(85,93,99))
+                else: line([(x+dx-4,y+dy),(x+dx+4,y+dy-2)],(219,192,137),2)
+            if kind!=5:
+                oval((x-12,y-10,24,20),(90,72,48)); oval((x-11,y-11,22,20),(238,219,168))
+                # Compact number pips suggest the production markers without tiny lettering.
+                for j in range(2+kind%3): dot(x-4+j*4,y,1,(109,72,45))
+        for i,dx,dy,col in [(1,24,18,(175,58,43)),(4,-25,-14,(226,221,192)),(8,-27,11,(52,108,162)),(12,26,-14,(175,58,43)),(15,25,-17,(226,221,192)),(17,-26,11,(52,108,162))]:
+            x,y=centers[i]; x+=dx; y+=dy
+            line([(x-26,y+16),(x,y+5),(x+17,y+14)],(52,54,46),9)
+            line([(x-26,y+13),(x,y+2),(x+17,y+11)],col,5)
+            oval((x-15,y+6,30,10),(34,54,47))
+            poly([(x-11,y+9),(x-11,y-5),(x,y-15),(x+11,y-5),(x+11,y+9)],col,(55,48,38),2)
+            poly([(x-15,y-4),(x,y-19),(x+15,y-4),(x+10,y-2),(x,y-12),(x-10,y-2)],mix(col,(255,235,185),.36),(59,50,37),1)
+            draw.rect(surf,(58,53,43),(round(x-3),round(y+1),6,8))
+    else:
+        # Corona Cega: stone chessboard, two concealed factions and a gilded crown.
+        def pos(c,r): return (246+(c-4.5)*(29+r*1.7),25+r*23)
+        outer=[pos(-.35,-.3),pos(9.35,-.3),pos(9.35,13.3),pos(-.35,13.3)]
+        poly([(x+5,y+7) for x,y in outer],(12,27,30))
+        poly(outer,(99,77,52),(208,176,112),4)
+        for row in range(13):
+            for col in range(9):
+                pts=[pos(col,row),pos(col+1,row),pos(col+1,row+1),pos(col,row+1)]
+                c=(181,173,151) if (row+col)%2==0 else (139,136,121)
+                poly(pts,c,(87,86,75),1)
+        for row in (0,12):
+            for col in (3,5):
+                x,y=pos(col+.5,row+.5); poly([(x-11,y+7),(x-11,y-7),(x+11,y-7),(x+11,y+7)],(74,77,73),(215,194,141),2)
+        for row,cols,col in [(1,(1,2,3,4,5,6,7),(75,111,151)),(2,(1,3,5,7),(75,111,151)),(10,(1,3,5,7),(154,77,67)),(11,(1,2,3,4,5,6,7),(154,77,67))]:
+            for c in cols:
+                x,y=pos(c+.5,row+.5); z=8+row*.35
+                oval((x-z-1,y+3,2*z+2,8),(63,63,54))
+                oval((x-z,y-z,2*z,2*z+2),mix(col,(23,32,36),.35))
+                oval((x-z+1,y-z-3,2*z-2,2*z-1),col)
+                oval((x-z+4,y-z,2*z-8,2*z-7),mix(col,(232,213,167),.19))
+                line([(x-3,y-3),(x+3,y-3),(x+4,y),(x,y+3),(x,y+5)],(235,220,181),2); dot(x,y+8,1,(235,220,181))
+        # Central crown insignia, matching the game's gold heraldry.
+        cx,cy=246,170
+        oval((cx-72,cy+29,144,26),(51,53,45))
+        crown=[(cx-67,cy-39),(cx-31,cy-16),(cx,cy-59),(cx+31,cy-16),(cx+67,cy-39),(cx+49,cy+30),(cx-49,cy+30)]
+        poly(crown,(179,133,61),(77,63,39),5)
+        poly([(cx-60,cy-31),(cx-31,cy-9),(cx,cy-47),(cx+31,cy-9),(cx+60,cy-31),(cx+44,cy+22),(cx-44,cy+22)],(233,194,115),(252,222,159),2)
+        poly([(cx,cy-47),(cx+31,cy-9),(cx+60,cy-31),(cx+44,cy+22),(cx,cy+22)],(197,151,73))
+        draw.rect(surf,(113,80,42),(cx-49,cy+22,98,11),border_radius=3)
+        draw.rect(surf,(238,198,116),(cx-47,cy+23,94,5),border_radius=2)
+        for x,y in [(cx-67,cy-39),(cx,cy-59),(cx+67,cy-39)]:
+            dot(x,y,7,(113,81,42)); dot(x-1,y-2,5,(248,219,151))
+    draw.rect(surf,(213,188,128),(1,1,w-2,h-2),2)
+    return surf
+
 
 class PygamePainter:
     def __init__(self,pg,surface): self.pg=pg; self.surface=surface; self.fonts={}; self.images={}; self.texts={}; self.custom_background=None
@@ -178,6 +263,12 @@ class PygamePainter:
         if name=='background.jpg' and self.custom_background is not None:
             self.surface.blit(self.custom_background,(x,y)); return
         if key not in self.images:
+            if name in ('catan_card.jpg','corona_cega_card.jpg'):
+                art_key=name[:-9]
+                source=external_cover(self.pg,art_key)
+                self.images[key]=self.pg.transform.smoothscale(source,(w,h))
+                self.surface.blit(self.images[key],(x,y))
+                return
             try:
                 source=self.pg.image.load(os.path.join(ASSETS,name))
                 source=source.convert_alpha() if name.endswith('.png') else source.convert()
