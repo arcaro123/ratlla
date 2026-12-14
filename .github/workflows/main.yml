@@ -140,6 +140,11 @@ jobs:
           node --check web/illa-prohibida/engine.js
           cp -R web/illa-prohibida "$RUNNER_TEMP/ratlla/build/web/illa-prohibida"
           test -s "$RUNNER_TEMP/ratlla/build/web/illa-prohibida/index.html"
+          node --check web/selva-prohibida/engine.js
+          node --check web/selva-prohibida/art.js
+          node tests/test_jungle.js
+          cp -R web/selva-prohibida "$RUNNER_TEMP/ratlla/build/web/selva-prohibida"
+          test -s "$RUNNER_TEMP/ratlla/build/web/selva-prohibida/index.html"
       - name: Deploy to GitHub Pages
         uses: peaceiris/actions-gh-pages@v4
         with:
