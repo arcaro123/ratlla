@@ -105,8 +105,14 @@ function render(){
  const board=$('board'),oldRects=new Map();for(const t of board.querySelectorAll('[data-tile]'))oldRects.set(+t.dataset.tile,t.getBoundingClientRect());const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
  board.replaceChildren(el('div','fog'));
  const gearCard=gearChoice?s.players[gearChoice.owner].gear[gearChoice.index]:null,valid=new Set(s.rescue.length?J.rescueTargets(s):mode==='gear'&&gearChoice&&gearCard!=='Farmaciola'?J.gearTargets(s,gearChoice.owner,gearChoice.index):mode==='push'&&slideId!==null?J.pushTargets(s,slideId):J.targets(s,mode)),dest=new Set(mode==='slide'&&slideId!==null?J.slideTargets(s,slideId):[]);
- for(let i=0;i<J.N;i++){const t=J.at(s,i),b=el('button','cell');b.type='button';b.style.gridColumn=i%J.W+1;b.style.gridRow=Math.floor(i/J.W)+1;
-  if(!t){b.classList.add('empty');b.disabled=over||s.rescue.length>0||mode!=='slide'||!dest.has(i);b.setAttribute('aria-label','Espai buit');b.onclick=()=>hit(null,i);board.append(b);continue}
+ // Keep the entire coordinate system for configurator mode, but center the occupied
+ // part of the map in other modes. Hidden edge cells still exist in the DOM.
+ const collapsed=new Map([...previous].filter(([id])=>!J.tile(s,id)).map(([id,t])=>[t.pos,{id,...t}]));
+ const shownPositions=mode==='slide'?Array.from({length:J.N},(_,i)=>i):[...live.map(t=>t.pos),...collapsed.keys()];
+ const xs=shownPositions.map(i=>i%J.W),ys=shownPositions.map(i=>Math.floor(i/J.W)),minX=Math.min(...xs),maxX=Math.max(...xs),minY=Math.min(...ys),maxY=Math.max(...ys);
+ board.style.gridTemplateColumns='repeat('+(maxX-minX+1)+',minmax(0,1fr))';board.style.gridTemplateRows='repeat('+(maxY-minY+1)+',minmax(0,1fr))';
+ for(let i=0;i<J.N;i++){const t=J.at(s,i),b=el('button','cell');b.type='button';const x=i%J.W,y=Math.floor(i/J.W);b.hidden=x<minX||x>maxX||y<minY||y>maxY;b.style.gridColumn=x-minX+1;b.style.gridRow=y-minY+1;
+  if(!t){b.classList.add('empty');b.disabled=over||s.rescue.length>0||mode!=='slide'||!dest.has(i);b.setAttribute('aria-label','Espai buit');b.onclick=()=>hit(null,i);if(!reduced&&collapsed.has(i)){const old=collapsed.get(i),ghost=tileScene(old.id,old.open);ghost.className='collapse-ghost';b.append(ghost)}board.append(b);continue}
   b.dataset.tile=String(t.id);b.disabled=over||!valid.has(t.id);if(!b.disabled)b.classList.add('target');if(t.id===slideId)b.classList.add('selected');if(previous.has(t.id)&&!previous.get(t.id).open&&t.open)b.classList.add('revealed');
   const label=t.open?t.name:s.peek[t.id]?'Escàner: '+s.peek[t.id]:'Zona sense explorar';b.title=label;b.setAttribute('aria-label',label+(t.web?', '+t.web+' teranyines':'')+(t.eggs?', '+t.eggs+' ous':'')+(t.young?', '+t.young+' cries':'')+(t.adults?', '+t.adults+' adults':'')+(t.lit?', il·luminat':''));b.onpointerenter=()=>{$('tileFocus').textContent=label};b.onfocus=b.onpointerenter;b.onclick=()=>hit(t.id,i);
   b.append(tileScene(t.id,t.open));if(!t.open){b.classList.add('unexplored');b.append(el('span','unknown-mark','?'))}if(s.players.some(q=>q.tile===t.id))b.classList.add('occupied');
