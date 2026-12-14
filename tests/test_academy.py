@@ -287,7 +287,8 @@ assert len(home.GAMES)==8 and not set(home.GAMES)&set(home.EXTERNAL_GAMES)
 assert home.EXTERNAL_GAMES=={
     "catan":("Catan","https://arcaro123.github.io/CORONA-CEGA/catan.html"),
     "corona_cega":("Kronos","https://arcaro123.github.io/CORONA-CEGA/"),
-    "illa":("L’Illa Prohibida","https://arcaro123.github.io/ratlla/illa-prohibida/")}
+    "illa":("L’Illa Prohibida","https://arcaro123.github.io/ratlla/illa-prohibida/"),
+    "selva":("La Selva Prohibida","https://arcaro123.github.io/ratlla/selva-prohibida/")}
 pg=main.pygame
 rs=home.rects()
 for key in home.EXTERNAL_GAMES:
@@ -295,6 +296,7 @@ for key in home.EXTERNAL_GAMES:
     assert pg.Rect((0,0),home.SIZE).contains(r)
     assert not any(r.colliderect(pg.Rect(rs[k])) for k in home.GAMES)
 assert not pg.Rect(rs["catan"]).colliderect(pg.Rect(rs["corona_cega"]))
+assert not pg.Rect(rs["illa"]).colliderect(pg.Rect(rs["selva"]))
 home.render(home.PygamePainter(pg,pg.Surface(home.SIZE)),"chess",0,0,0,None)
 app=main.App();app.state="main"
 opened=[]
