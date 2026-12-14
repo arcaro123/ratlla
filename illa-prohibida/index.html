@@ -138,8 +138,44 @@ button,select{border-color:#82958380}.primary,.actions button.endturn,.actions b
 @keyframes cardDeal{from{transform:translateY(-18px) rotate(-6deg) scale(.88);opacity:0}to{transform:none;opacity:1}}
 @media(prefers-reduced-motion:reduce){.ocean-decor svg,.sea-motion i,.water-motion i,.tile .scene,.tile .pawn.current svg,.active-hand .card.new-card{animation:none!important}}
 
+
+/* Painted expedition edition: real raster artwork, independent of game state. */
+:root{--gold:#e4c28a;--panel:#17363a;--line:#8f8b68;--muted:#c0d0c3}
+body{background:radial-gradient(ellipse at 32% -12%,#2d4d46 0%,#153139 45%,#091e27 100%);color:#f0e9d8}
+header{background:linear-gradient(115deg,#102c32,#244541 60%,#102b31);border-bottom-color:#be9e6380}
+h1,h2{color:#f1d59d;text-shadow:0 2px 3px #0b2128}
+.panel{background:linear-gradient(145deg,#24413d 0%,#183337 48%,#112b32 100%);border:1px solid #aa956a98;box-shadow:0 10px 24px #06182070,inset 0 0 0 3px #102e3566,inset 0 1px #e6d3a325}
+.board-panel{padding:14px}.board{border:1px solid #c4ae7c;border-radius:12px;box-shadow:0 4px 14px #061b23a0,inset 0 0 25px #0a354eb5;gap:3px}
+html[data-island-art="painted"] .board{background-image:linear-gradient(120deg,#0727390b,#006e7c04 60%,#001a2c20),url("painted-sea.avif?v=3");background-size:105% 105%;background-position:49% 49%;animation:paintedSea 24s ease-in-out infinite}
+html[data-island-art="painted"] .board:before{background:radial-gradient(ellipse at 76% 10%,#ffe8b41f,transparent 35%),radial-gradient(ellipse at center,transparent 55%,#071f352e);opacity:1}
+@keyframes paintedSea{0%,100%{background-position:49% 49%}50%{background-position:51% 51%}}
+.painted-sprite{display:none;position:absolute;inset:0;background-image:var(--sprite);background-size:600% 100%;background-position:var(--sprite-x) center;background-repeat:no-repeat;filter:contrast(1.05) saturate(1.12) drop-shadow(0 3px 2px #032334bc)}
+html[data-island-art="painted"] .painted-sprite{display:block}
+html[data-island-art="painted"] .tile .scene>img{display:none}
+.tile .scene{inset:-1px 0 0;pointer-events:none}
+.tile .art{background:radial-gradient(circle at 30% 24%,#52644a,#18383b 72%);border-color:#e4c68d;box-shadow:0 2px 4px #071e2ac0,inset 0 0 0 1px #907b4a75}
+.tile.flooded .scene{filter:grayscale(.26) sepia(.17) hue-rotate(155deg) saturate(1.35) brightness(.84)}
+.tile.flooded .painted-sprite{filter:contrast(1.03) saturate(1.1) drop-shadow(0 0 3px #5ad2e9)}
+.tile.flooded .water-motion{inset:29% 3% 5%;z-index:1}.water-motion i{height:13px;border-top:1.6px solid #c5f6ffc5;background:linear-gradient(180deg,#73d7ee43,transparent);animation-duration:2.4s}
+.tile.flooded,.tile.flooded:disabled{border-color:#74d7ec;box-shadow:inset 0 0 12px #62d7f045,0 0 5px #55cbe870}
+.tile.target,.tile.target:disabled{outline-color:#f6d78e;box-shadow:0 0 8px #f4d18c80,inset 0 0 10px #f1d28227}
+.tile.flooded.target,.tile.flooded.target:disabled{border-color:#76d7f1;outline-color:#f8df98;box-shadow:0 0 9px #67d8f294,inset 0 0 13px #f1cf6e29}
+.tile.sunk .painted-sprite{opacity:0}.tile.sunk.sinking .painted-sprite{opacity:1}
+.tile.sunk.sinking .scene{animation:islandSink 1.5s cubic-bezier(.36,.1,.76,1) both}
+.ocean-decor .compass{opacity:.94;filter:drop-shadow(0 2px 3px #061f32a0)}.ocean-decor .boat{opacity:.92;filter:drop-shadow(0 4px 4px #082a3a99)}.ocean-decor .birds{opacity:.86}
+html[data-island-art="painted"] .ocean-decor .waves{display:none}
+html[data-island-art="painted"] .sea-motion{opacity:.4}
+.treasure,.player,.room-seat{background:linear-gradient(145deg,#29473f,#193439 80%);border-color:#ac9a70a0}
+.player.current,.treasure.done{background:linear-gradient(145deg,#3b5140,#29433e);border-color:#dfbe81}
+.notice,.goal,.chat-messages,.chat-form input,.chat-form select{background:#102b32;border-color:#a3946b88}
+.notice{border-left-color:#e4c58e}.chat h2{color:#efd39a}
+.hand button.card{border:2px solid #bca070;box-shadow:0 3px 6px #08212bc0,inset 0 0 0 2px #fff5}
+.actions button,.setup button{border-color:#a4966b99}.actions button.active,.actions button.endturn,.primary{background:linear-gradient(#f2d6a0,#c6a16c);color:#213b35;border-color:#f1d49a}
+@media(max-width:620px){.board-panel{padding:7px}.board{gap:1px}.tile.flooded .water-motion{inset:30% 3% 4%}}
+@media(prefers-reduced-motion:reduce){html[data-island-art="painted"] .board{animation:none!important}}
+
 </style></head>
-<body><header><div><div class="eyebrow">RATLLA / JOCS COOPERATIUS</div><h1>L’Illa Prohibida</h1><small>Prototip jugable · expedició cooperativa no oficial</small></div><div class="setup"><label>Exploradors <select id="count"><option>2</option><option>3</option><option>4</option></select></label><label>Nivell <select id="difficulty"><option value="0">Inicial</option><option value="1">Normal</option><option value="2">Difícil</option><option value="3">Expert</option></select></label><button id="new">Nova partida</button><button id="onlineOpen" class="primary">Jugar en línia</button><a href="../">Tornar a RATLLA</a></div></header>
+<body><header><div><div class="eyebrow">RATLLA / JOCS COOPERATIUS</div><h1>L’Illa Prohibida</h1><small>Expedició cooperativa no oficial · Edició pintada</small></div><div class="setup"><label>Exploradors <select id="count"><option>2</option><option>3</option><option>4</option></select></label><label>Nivell <select id="difficulty"><option value="0">Inicial</option><option value="1">Normal</option><option value="2">Difícil</option><option value="3">Expert</option></select></label><button id="new">Nova partida</button><button id="onlineOpen" class="primary">Jugar en línia</button><a href="../">Tornar a RATLLA</a></div></header>
 <main class="layout"><aside class="panel left"><div><div class="eyebrow">ESTAT DE L’ILLA</div><h2 id="waterTitle"></h2><div class="water" id="water"></div><small id="flood"></small><div class="stats-line" id="islandStats"></div></div><div><h2>Tresors <span id="treasureCount"></span></h2><div id="treasures"></div><p class="goal" id="goal"></p></div><details open><summary>Com es juga</summary><p>Jugueu tots al mateix dispositiu. Cada torn teniu tres accions: caminar, reforçar una zona inundada, compartir cartes o recuperar un tresor.</p><p>Reuniu quatre cartes iguals i aneu a una zona amb el seu símbol. Al final del torn es roben cartes i l’illa s’inunda. Reuniu els quatre tresors, porteu tot l’equip a l’embarcador i utilitzeu un helicòpter per escapar.</p><p>Els sacs reforcen una zona sense gastar accions. Si una zona s’enfonsa, trieu una sortida segura immediatament.</p></details></aside>
 <section class="panel board-panel"><div id="onlineBanner" class="online-banner" hidden></div><div class="turnbar"><div><div class="eyebrow" id="round"></div><h2 id="turn"></h2></div><div><small>Accions</small><div class="dots" id="dots"></div></div></div><div id="notice" class="notice" aria-live="polite"></div><div class="legend"><span><i class="dry"></i>Estable</span><span><i class="wet"></i>Inundada</span><span><i class="gone"></i>Enfonsada</span><span><i class="legal"></i>Acció possible</span></div><div id="board" class="board"></div><div id="tileFocus" class="tile-focus">Consulta el nom de la localització passant-hi per damunt.</div><div class="actions" id="actions"></div><div id="activeHand" class="active-hand"></div><div id="result" class="result" hidden></div></section>
 <aside class="panel right"><h2>Expedició</h2><div id="players"></div><section class="chat"><h2>Xat de l’expedició</h2><small id="chatMode">Missatges locals, només en aquesta partida i en aquest dispositiu.</small><div class="chat-messages" id="chatMessages" role="log" aria-live="polite"></div><form class="chat-form" id="chatForm"><label for="chatPlayer">Escriu com a</label><select id="chatPlayer" aria-label="Jugador que envia el missatge"></select><div class="chat-input-row"><input id="chatText" aria-label="Missatge" placeholder="Escriu un missatge..." maxlength="200" autocomplete="off"><button type="submit">Envia</button></div><div id="chatStatus" class="chat-status" aria-live="polite"></div></form></section></aside></main>
@@ -151,7 +187,18 @@ button,select{border-color:#82958380}.primary,.actions button.endturn,.actions b
 const I=Island,A=window.IslandArt,$=id=>document.getElementById(id),symbols={'Terra':'◆','Aire':'✦','Foc':'♨','Aigua':'◈'},cardSymbol={'Terra':'◆','Aire':'✦','Foc':'♨','Aigua':'◈','Sacs':'▰','Helicòpter':'✚'};
 let s,mode='move',owner=0,navPlayer=0,notice='',previousTiles=new Map(),eventBatch=[],previousSeq=0,changedTiles=new Set(),shownOutcome='',toastTimers=[],chatMessages=[],toastQueue=[];
 let motionSnapshot=null;
-const terrainCache=new Map();function terrainImage(id){if(!A)return '';if(!terrainCache.has(id))terrainCache.set(id,'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(A.terrain(id)));return '<img alt="" draggable="false" src="'+terrainCache.get(id)+'">'}
+const terrainCache=new Map(),paintedSources=Array.from({length:4},(_,i)=>'painted-row-'+i+'.avif?v=3');
+function preloadPaintedArt(){
+ const load=(url,w,h)=>new Promise((resolve,reject)=>{const img=new Image();img.onload=()=>img.naturalWidth===w&&img.naturalHeight===h?resolve():reject(new Error('Dimensions incorrectes: '+url));img.onerror=()=>reject(new Error('No es pot carregar '+url));img.src=url});
+ Promise.all([...paintedSources.map(url=>load(url,576,96)),load('painted-sea.avif?v=3',288,288)]).then(()=>{document.documentElement.dataset.islandArt='painted'}).catch(error=>{document.documentElement.dataset.islandArt='fallback';console.warn('L’Illa: gràfics alternatius',error.message)});
+}
+function terrainImage(id){
+ if(!A||!Number.isInteger(id)||id<0||id>=24)return '';
+ if(!terrainCache.has(id))terrainCache.set(id,'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(A.terrain(id)));
+ const row=paintedSources[Math.floor(id/6)],pos=(id%6)*20;
+ return '<img alt="" draggable="false" src="'+terrainCache.get(id)+'"><span class="painted-sprite" data-painted-id="'+id+'" aria-hidden="true" style="--sprite:url('+row+');--sprite-x:'+pos+'%"></span>';
+}
+preloadPaintedArt();
 let reconnectTimer=null,reconnectAttempts=0,reconnecting=false,netMessage='Sense connexió',netPhase='offline',netTimeout=null,actionTimer=null,lastMatch=0;
 let chosenRoles=[],setupMode='local',net=null,room=null,seat=-1,netBusy=false,netVersion=-1,netChatKey='',resumeTicket=null,lastNormalMode='move';
 const cardInfo={'Terra':'Reuneix 4 per recuperar el tresor de Terra.','Aire':'Reuneix 4 per recuperar el tresor d’Aire.','Foc':'Reuneix 4 per recuperar el tresor de Foc.','Aigua':'Reuneix 4 per recuperar el tresor d’Aigua.','Sacs':'Reforça qualsevol zona inundada sense gastar accions.','Helicòpter':'Trasllada els companys d’una zona o permet escapar al final.'};
@@ -198,7 +245,7 @@ function sendChat(event){event.preventDefault();const text=$('chatText').value.t
  chatMessages.push({i,text});const el=document.createElement('div');el.className='chat-message';const name=document.createElement('strong'),p=document.createElement('p');name.textContent='Jugador '+(i+1)+' · '+I.roles[s.players[i].role].name;name.style.color=I.roles[s.players[i].role].color;p.textContent=text;el.append(name,p);$('chatMessages').append(el);
  if(chatMessages.length>100){chatMessages.shift();$('chatMessages').children[0].remove()}$('chatMessages').scrollTop=$('chatMessages').scrollHeight;$('chatText').value='';$('chatStatus').textContent='Missatge enviat al xat local.';
 }
-function oceanDecor(){const d=document.createElement('div');d.className='ocean-decor';d.setAttribute('aria-hidden','true');d.innerHTML='<svg class="compass" viewBox="0 0 90 90"><circle cx="45" cy="45" r="33" fill="none" stroke="#b6cebe"/><path d="M45 6L53 37 84 45 53 53 45 84 37 53 6 45 37 37Z" fill="#bad0bf" fill-opacity=".4" stroke="#c4d2b7"/><path d="M45 6L53 45 45 37 37 45Z" fill="#d8c38b"/><text x="45" y="12" font-size="8" fill="#f1dfb8" text-anchor="middle">N</text></svg><svg class="boat" viewBox="0 0 120 90"><path d="M12 69Q60 60 108 69L92 82H29Z" fill="#a38d69" stroke="#34595b" stroke-width="2"/><path d="M59 12V68" stroke="#c7b28b" stroke-width="3"/><path d="M56 18L18 60H56Z" fill="#eadfc5" stroke="#9caa9d"/><path d="M63 27L96 59H63Z" fill="#b9c9b8"/><path d="M9 85Q25 80 41 85T73 85T105 85" fill="none" stroke="#a8d1d1" stroke-width="2"/></svg><svg class="birds" viewBox="0 0 110 70"><path d="M7 20Q19 10 29 22Q39 10 52 20M58 37Q67 27 77 37Q88 27 102 37M20 50Q26 44 33 51Q40 44 48 50" fill="none" stroke="#d8e6d9" stroke-width="2" stroke-linecap="round"/></svg><svg class="waves" viewBox="0 0 110 70"><path d="M6 22Q20 14 34 22T62 22T90 22M20 39Q34 31 48 39T76 39T104 39M4 55Q18 47 32 55T60 55" stroke="#aad0cc" stroke-width="2" fill="none"/></svg>';return d}
+function oceanDecor(){const d=document.createElement('div');d.className='ocean-decor';d.setAttribute('aria-hidden','true');d.innerHTML='<svg class="compass" viewBox="0 0 100 100"><defs><linearGradient id="compGold" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff0b0"/><stop offset=".46" stop-color="#b58b48"/><stop offset="1" stop-color="#f2d08a"/></linearGradient></defs><circle cx="50" cy="50" r="36" fill="#143746" fill-opacity=".12" stroke="#d6b376" stroke-width=".8"/><circle cx="50" cy="50" r="30" fill="none" stroke="#d6b376" stroke-width=".55" stroke-dasharray="1 3"/><path d="M50 4L58 42 96 50 58 58 50 96 42 58 4 50 42 42Z" fill="url(#compGold)" stroke="#6b5738" stroke-width=".65"/><path d="M50 4L58 42 50 50ZM96 50L58 58 50 50ZM50 96L42 58 50 50ZM4 50L42 42 50 50Z" fill="#765a35"/><path d="M23 23L50 42 77 23 58 50 77 77 50 58 23 77 42 50Z" fill="none" stroke="#e5c181" stroke-width=".7"/><circle cx="50" cy="50" r="4" fill="#e1c37e" stroke="#775c37"/><text x="50" y="12" font-size="8" fill="#f3d9a1" text-anchor="middle" font-family="Georgia">N</text></svg><svg class="boat" viewBox="0 0 120 90"><path d="M12 69Q60 60 108 69L92 82H29Z" fill="#a38d69" stroke="#34595b" stroke-width="2"/><path d="M59 12V68" stroke="#c7b28b" stroke-width="3"/><path d="M56 18L18 60H56Z" fill="#eadfc5" stroke="#9caa9d"/><path d="M63 27L96 59H63Z" fill="#b9c9b8"/><path d="M9 85Q25 80 41 85T73 85T105 85" fill="none" stroke="#a8d1d1" stroke-width="2"/></svg><svg class="birds" viewBox="0 0 110 70"><path d="M7 20Q19 10 29 22Q39 10 52 20M58 37Q67 27 77 37Q88 27 102 37M20 50Q26 44 33 51Q40 44 48 50" fill="none" stroke="#d8e6d9" stroke-width="2" stroke-linecap="round"/></svg><svg class="waves" viewBox="0 0 110 70"><path d="M6 22Q20 14 34 22T62 22T90 22M20 39Q34 31 48 39T76 39T104 39M4 55Q18 47 32 55T60 55" stroke="#aad0cc" stroke-width="2" fill="none"/></svg>';return d}
 
 function onlineLocked(){return !!room&&(!room.state||room.paused||net?.readyState!==1||reconnecting)}
 function playerName(i){return room?.seats[i]?.name||'Jugador '+(i+1)}
