@@ -233,6 +233,23 @@ def external_cover(pg,key):
     return surf
 
 
+
+# User-supplied artwork, resized for the library cards.
+_EXTERNAL_COVERS = {
+    'catan_card.jpg': '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDABIMDRANCxIQDhAUExIVGywdGxgYGzYnKSAsQDlEQz85Pj1HUGZXR0thTT0+WXlaYWltcnNyRVV9hnxvhWZwcm7/2wBDARMUFBsXGzQdHTRuST5Jbm5ubm5ubm5ubm5ubm5ubm5ubm5ubm5ubm5ubm5ubm5ubm5ubm5ubm5ubm5ubm5ubm7/wAARCAA0AGgDASIAAhEBAxEB/8QAGgAAAgMBAQAAAAAAAAAAAAAAAAQCAwUBBv/EADAQAAIBAwIGAQEIAgMAAAAAAAECAwAEERIhBRMxQVFhInEUIzNCUoGRwTJDYrHR/8QAGAEAAwEBAAAAAAAAAAAAAAAAAQIDAAT/xAAfEQACAwACAwEBAAAAAAAAAAAAAQIRIQMSEzFRYUH/2gAMAwEAAhEDEQA/AMTlnxRoq4EYzkfvRqwdyCPVR6Mv5CnR6rminYImnmSKPBZzgA0y9vZ2qa5nec5I0xDC5HXc0tML5ElbFbS2/MVyewxTWlv0n+K1OG3Kvw/mRxJENeAEPbHc0PNIAcyMP3pW0sIOd6ZYRiQArEn1Qysh0upU+CK2LS4flyOctoGxPcnpSkt0T8OWCB1DfKg5IeK7K0YtzbgfJBt3FL6K3RDDdhgivE23TcH9qSu7OWzkxKox2YdDTFFJrGIiI46VzlHPSryRjrVPMIO4p1BsHkOcuip6xRQ6sPdFSPkZFcSRpZ0iiQszHACjOTVahe4O/g1q8Duba0uDzUZFlGnmL1j907ZBGjbxDhyEIytc4+cg30f8R/Zqvi0mJhKELxzRhl36eR/NM8Rt3icMmGR98g7Eec96pmRZuHuuN7V9Qyfynr/Bqe3o/Nxp8efwZ4Ogfhb4BUrLuD22q9o4GGqR9B32J8VTwOXVwqdtP+7z1+NSCc+ZAFBZmC/Sklj1EVSxDHJEdsvJXWJPkcnt2rOZdLFWAyOxFbFzNEgKawmBgAdQKSihTSZ5BqQbd8yHxUGnKdI64VGOia6LIfaGIErr92ngfqP9Um1/l2V1R45D8kbbPv0fpXJRNe3ZlwrMRk6un0FUTlGUkRaJF2IHau6MVFUQlJt2F1aBFMsDcyHOCe6/X/2k9h13rUS5is+GiZ9Y3wq5/EPjHisdWUsBnGoZB8UbYNOyOudqKgNJL6ZAAvc0UbYpIM6HBjwfS1ON8t8s5/ipCRtIztjvXRKrgjYntSU/gyGeC8V0h7W8YvbMx0E9Yie49eq2LYPb3ASYRtHKNLSL0cHuK8rARGkxf4kdAa0OB8R5aCC6bmWxOcfmiPkevVacb9FISrPp6fhSRwQXEBOv7zBIU4BAxjNK/brWxuzi5UupOwUnFJcS4uFUxQzq8p/2KSQo8DPf3XnpI5GbVnUfOd6XrYnSMcPZjjlixGXK+SVP/dRvZ5JjFcWrpLGjYUxnYDwfdeM1uNmJ/emLG/lsZeZEwGdnjI+Lj2Kyj1d0M2mbUl1BE7KFf45xnFQiYXKNNI+lEGJD68D2anbx23Ew0sDOmfxYiwBT37FZXErsPi1syRbxn/LvI3dj/VUbFSLrm4SdwWVQijCKeiiqCkQbZV+opLRIFOcsTt1qQjmO4On6mo1+lBhljbqimioIj6TrIaihf6akVGZyCC2x61SjHPWiiuhYRRZckvFHIT8txmo2xJkU9waKKITQdQ6EsN6TjdgzAHoM0UUi9BZcuJI8sozVLxqM4ooox9GKgxB2JFSB2ye4oooMCIliCNzvXTK/6vdFFKyiAysR1ooooDH/2Q==',
+    'corona_cega_card.jpg': '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDABIMDRANCxIQDhAUExIVGywdGxgYGzYnKSAsQDlEQz85Pj1HUGZXR0thTT0+WXlaYWltcnNyRVV9hnxvhWZwcm7/2wBDARMUFBsXGzQdHTRuST5Jbm5ubm5ubm5ubm5ubm5ubm5ubm5ubm5ubm5ubm5ubm5ubm5ubm5ubm5ubm5ubm5ubm7/wAARCABIAFMDASIAAhEBAxEB/8QAGgAAAgMBAQAAAAAAAAAAAAAAAAQBAwUCBv/EADUQAAEDAgMFBQcDBQAAAAAAAAEAAgMEEQUSITFBUWFxIjKBkaEGExQVksHRVLHhJEJSYvD/xAAYAQADAQEAAAAAAAAAAAAAAAAAAQIDBP/EACERAAMBAAIBBAMAAAAAAAAAAAABAhEDMSESIkGBE1Fh/9oADAMBAAIRAxEAPwDzVTPaTLGxrMosdL5jx1VBkc43J8tFDtXknigBNIybJDnHefNdNznYSumR3sSNuxPUeHT1j8kMZfbbbQDqUNpC1voRs7/L1Vk8LonhvvGuu0Ou11xqLrbbgsMQ/qK2Np4RtL/XQKThdFJpHXG/+0f4Kj8kleijzxDxvPmuCXcT5raqsHmhYZGZZYxtfEb26jaFmPi5KlSfRL1di+Z3E+a7E7xbZ9IUOZY2XCoemmzJKwPEbWB2uUa2Qk43OEYs4+aFGFaUkXceqtjbc6hcW7R6piFuzzVmbNHCsP8AipHGQ5IYxeR/DgBzO5MV2K2b8NRNEcLdw2ePE813Wu+AwqCmZ2XyAPeeZ/At5pGtohRyNa2ZsoI2gW1UQldbX0VWxPj7KDnmdqXOcdON13U0k1JJknYWO4XVtFTyVNVHFD33HQ8Oa0/aPD3U7o5WuL4iMpJ3O/ldDpK1P7MlOy6MmlxGeleCHkgc9QnKqGKtpzU07QH2u9oFgRvIG48QsxrM8jWXAzEC52BaETflmIiFsolY7UEC2vT0WPNKT2ezXjbpZXRkSst4KhwWtilOIKp7WjsaOb0OqzHtsSEJ6tJ6eBH3AhSzuBCRZAHaPVOxxtAYRI12YC4APZ6pId49UxEdPBNmb7NT2ldfELbhe37fZP4XQ0+K4KwSdieFxYJBtttF+I1WfjZFRFDVN1D2gnxFj6j1V3szVZPiIr7bPH7H7LPWuHZ7RtifLj6ZsYNh3y4SPlLXTONgW7A3+U3ViOpp3wyi7Hix5c0s6o6pOmDqaIsdI+S7i67ua46uqfrb8nTMKV6UvBTRYJFFJnq3CUg6MHd6n8LCmnMuIOmH90mYeei9BV1RjpZX6izDbrsC85Qx+9q42gXANz4Ls4bqlV0c/JClqZNbG2AvpbkNzQi5PUhYlQwMlcGvDwDYOF7HnqtXG5g+syNNxCxsXiBr6krIkN3FVxr2ozt+5gzuhCGd0ITArO0kLuN9lTm1U3TDDUpakPiNNIey7Vl+e0f9vVMYZR1V6mN0kWosDZJh+lkwysu3JOM7dmbf/Knyui15WMe+YYb+jk+s/lQcQw/9I/6z+Ui6OnfqyUDkdFz7iId6UfUjx/R4xmqqaaeLJTU72SE6HMT91bTObQQmU2Mp7o5/gJMTRRC0Tcx47lU+Zz3FzzcpdrPgOvPyWPlJuSbkm5PEqkm6guuuSVZnhcywaEKsO0QgeFV1N0ISKC6nMhCADMgkA6IQgAzKLoQgAuouhCAwkHRCEIGf/9k=',
+}
+
+def _external_thumbnail(pg, name, size):
+    import base64, io
+    source=pg.image.load(io.BytesIO(base64.b64decode(_EXTERNAL_COVERS[name])),name)
+    w,h=size; iw,ih=source.get_size()
+    scale=min(w/iw,h/ih)
+    thumb=pg.transform.smoothscale(source,(max(1,round(iw*scale)),max(1,round(ih*scale))))
+    tile=pg.Surface((w,h)); tile.fill(SIDE)
+    tile.blit(thumb,thumb.get_rect(center=(w//2,h//2)))
+    return tile
+
 class PygamePainter:
     def __init__(self,pg,surface): self.pg=pg; self.surface=surface; self.fonts={}; self.images={}; self.texts={}; self.custom_background=None
     def rect(self,r,fill=None,outline=None,width=1):
@@ -263,10 +280,8 @@ class PygamePainter:
         if name=='background.jpg' and self.custom_background is not None:
             self.surface.blit(self.custom_background,(x,y)); return
         if key not in self.images:
-            if name in ('catan_card.jpg','corona_cega_card.jpg'):
-                art_key=name[:-9]
-                source=external_cover(self.pg,art_key)
-                self.images[key]=self.pg.transform.smoothscale(source,(w,h))
+            if name in _EXTERNAL_COVERS:
+                self.images[key]=_external_thumbnail(self.pg,name,(w,h))
                 self.surface.blit(self.images[key],(x,y))
                 return
             try:
