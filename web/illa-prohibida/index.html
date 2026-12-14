@@ -23,7 +23,7 @@ function targets(){const p=I.player(s),t=I.tile(s,p.pos);if(s.status!=='playing'
  if(mode==='helicopter')return s.tiles.filter(t=>t.state!==2&&t.id!==s.players[owner].pos).map(t=>t.id);
  if(mode==='shore')return s.tiles.filter(a=>a.state===1&&(a.id===p.pos||I.neighbors(s,p.pos,p.role===0).some(t=>t.id===a.id))&&(s.actions||s.engineerBonus)).map(t=>t.id);
  if(mode==='fly')return s.actions&&!s.flown?s.tiles.filter(a=>a.state!==2&&a.id!==p.pos).map(t=>t.id):[];
- if(mode==='navigate')return s.actions?s.tiles.filter(a=>a.state!==2&&a.id!==s.players[navPlayer].pos).map(t=>t.id):[];
+ if(mode==='navigate')return s.actions?I.reachable(s,s.players[navPlayer],2):[];
  return s.actions?I.moveTargets(s):[];
 }
 function hit(id){if(s.rescue.length){commit(I.rescue(s,s.rescue[0],id));return}
