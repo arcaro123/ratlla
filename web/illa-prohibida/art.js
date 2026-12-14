@@ -60,5 +60,31 @@ function portrait(role,color){
  const hats=['M8 23L13 12 31 12 37 23 42 25H3Z','M7 24Q5 8 23 8Q39 8 39 24Z','M9 22Q9 9 23 9Q38 9 38 22L33 27 13 27Z','M8 20Q10 10 23 10Q36 10 39 20L30 22H8Z','M8 26Q8 9 23 9Q38 9 38 26V39H8Z','M6 22L15 10H32L40 22 43 25H3Z'];
  return '<svg viewBox="0 0 46 50" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">'+rect(0,0,46,50,'#28454d','none',6)+path('M4 50V45Q8 36 23 36Q39 36 42 45V50Z',color)+path('M17 33V40L23 45 29 40V33Z','#bd8b69')+path('M12 21Q10 11 23 11Q36 11 34 21V28Q32 37 23 38Q14 37 12 28Z','#dfb28a','#8e6e5d')+path(hats[role]||hats[0],color,'#354e4f',1.5)+circle(18,26,1.3,'#334747')+circle(28,26,1.3,'#334747')+path('M20 32Q23 34 26 32','none','#946a56',1.2)+(role===4?rect(10,22,26,7,'#a7dce0','#355b65',3):role===2?path('M10 20H36','none','#d9e3dd',3):'')+'</svg>';
 }
-root.IslandArt={scenic,relic,portrait};
+// Sculpted wooden pawn, kept independent of scene scale and readable by color.
+function pawn(color){
+ return '<svg viewBox="0 0 42 57" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><ellipse cx="22" cy="52" rx="18" ry="4" fill="#06151b" opacity=".56"/><path d="M7 43 Q8 38 14 36 L16 26 Q8 22 9 14 Q10 3 21 3 Q32 3 33 14 Q34 22 26 26 L28 36 Q34 38 35 43 L35 49 Q21 56 7 49Z" fill="'+color+'" stroke="#192e32" stroke-width="1.8"/><path d="M21 4 Q32 5 32 15 Q32 22 25 26 L28 37 Q35 40 35 48 Q29 52 21 52 L21 43 Q29 41 21 38 L21 26 Q27 21 27 14 Q27 6 21 4Z" fill="#1b2533" opacity=".24"/><path d="M7 43 Q21 49 35 43 V49 Q21 56 7 49Z" fill="#192b32" opacity=".25"/><path d="M13 16 Q12 8 20 7 M16 29 L13 38 Q10 41 12 43" fill="none" stroke="#fff4d8" stroke-opacity=".65" stroke-width="2.4" stroke-linecap="round"/><ellipse cx="18" cy="11" rx="4" ry="2.5" fill="#fff" opacity=".35"/></svg>';
+}
+function terrain(id){
+ const p=palettes[id];if(!p)return '';
+ const [sky,hill,shadow,land]=p;
+ let a='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 120" aria-hidden="true">';
+ a+=path('M4 78L23 45 64 24 105 27 142 47 157 74 142 101 101 115 56 110 18 98Z','#071d2a','none');
+ a+=path('M5 68L23 40 64 19 105 22 141 41 155 68 142 92 101 106 56 102 18 88Z','#786c50','#364e49',2);
+ a+=path('M5 68L18 79 56 94 101 99 142 86 155 68V79L142 92 101 106 56 102 18 88Z','#5a5844','#344d4a');
+ a+=path('M6 67L25 39 64 18 103 20 140 40 154 66 138 80 101 94 56 90 19 77Z',land,'#dbc89b',2);
+ a+=path('M12 65L29 43 65 25 103 27 133 44 146 65 135 75 99 86 56 83 25 71Z',hill,'none');
+ for(let i=0;i<12;i++){let x=25+(i*37+id*13)%108,y=51+(i*13+id*7)%29;a+=path('M'+x+' '+y+'l3 -2 4 2 -2 2Z',i%3===0?sky:shadow,'none')}
+ // Put the actual structures above a dimensional terrain base, with no rectangular sky.
+ let source=scenic(id); // the structure is extracted from the rendered vector after its common landscape.
+ const marker=path('M0 103Q35 72 76 86Q114 72 160 99V120H0Z',land);
+ const pos=source.indexOf(marker);
+ let details=pos<0?'':source.slice(pos+marker.length,source.lastIndexOf('<path d="M0 119H160"'));
+ // Original drawings use a full landscape coordinate space. Scale them into the tile footprint.
+ // Water and ground paths are clipped to the island silhouette, while elevated buildings remain visible.
+ const clip='terrainclip'+id;
+ a+='<defs><clipPath id="'+clip+'"><path d="M4 0H156V69L138 83 101 95 56 92 18 80 4 67Z"/></clipPath></defs>';
+ a+='<g clip-path="url(#'+clip+')" transform="translate(12 -3) scale(.85 .88)">'+details+'</g>';
+ return a+'</svg>';
+}
+root.IslandArt={scenic,terrain,relic,portrait,pawn};
 })(globalThis);
