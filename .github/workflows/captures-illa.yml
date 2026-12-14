@@ -1,0 +1,49 @@
+name: Captures reals de l'Illa Prohibida
+on:
+  push:
+    branches: [captures-illa-20261214]
+permissions:
+  contents: read
+jobs:
+  captures:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save playwright
+      - run: npx playwright install --with-deps chromium
+      - name: Capture actual game
+        run: |
+          mkdir -p captures
+          node <<'JS'
+          const {chromium}=require('playwright');
+          const path=require('path');
+          (async()=>{
+            const browser=await chromium.launch({headless:true});
+            const page=await browser.newPage({viewport:{width:1700,height:1250},deviceScaleFactor:1});
+            page.on('pageerror',err=>console.error(err.message));
+            await page.goto('file://'+path.resolve('web/illa-prohibida/index.html'));
+            await page.waitForSelector('#roleOptions .role-option');
+            await page.locator('#roleOptions .role-option').nth(1).click();
+            await page.locator('#roleOptions .role-option').nth(2).click();
+            await page.locator('#roleStart').click();
+            await page.waitForSelector('#board .tile .scene img');
+            await page.evaluate(async()=>{await Promise.all(Array.from(document.images).map(i=>i.decode().catch(()=>{})));});
+            await page.waitForTimeout(6000);
+            await page.screenshot({path:'captures/partida.png',fullPage:true,animations:'disabled'});
+            await page.locator('#board').screenshot({path:'captures/tauler.png',animations:'disabled'});
+            await page.evaluate(()=>{
+              const area=document.createElement('main');area.style.cssText='display:grid;grid-template-columns:repeat(6,180px);gap:14px;padding:22px;background:#224b58;color:#fff4d8;font:14px Georgia';
+              for(let i=0;i<24;i++){let d=document.createElement('div');d.innerHTML=IslandArt.terrain(i)+'<div style="text-align:center">'+(i+1)+'</div>';area.append(d)}
+              document.body.replaceChildren(area);
+            });
+            await page.locator('main').screenshot({path:'captures/illes.png',animations:'disabled'});
+            await browser.close();
+          })().catch(e=>{console.error(e);process.exit(1)});
+          JS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: captures-illa-reals
+          path: captures/
