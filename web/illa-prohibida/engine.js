@@ -18,7 +18,7 @@ function create(count=2,difficulty=0,rng=Math.random){
  if(![2,3,4].includes(count)||!Number.isInteger(difficulty)||difficulty<0||difficulty>3)throw Error('Configuració incorrecta');
  const ids=shuffle(names.map((_,i)=>i),rng),tiles=ids.map((id,i)=>({id,name:names[id],x:coords[i][0],y:coords[i][1],state:0,treasure:id>=6&&id<=13?treasures[Math.floor((id-6)/2)]:null}));
  const playerRoles=shuffle(roles.map((_,i)=>i),rng).slice(0,count);
- const s={tiles,players:playerRoles.map(role=>({role,pos:roles[role].start,hand:[]})),turn:0,round:1,actions:3,water:[0,1,2,3][difficulty],found:[],flood:shuffle(ids,rng),floodDiscard:[],deck:[],discard:[],phase:'actions',status:'playing',reason:'',rescue:[],log:[],flown:false,engineerBonus:false,navBonus:false,rng};
+ const s={tiles,players:playerRoles.map(role=>({role,pos:roles[role].start,hand:[]})),turn:0,round:1,actions:3,water:[0,1,2,3][difficulty],found:[],flood:shuffle(ids,rng),floodDiscard:[],deck:[],discard:[],phase:'actions',status:'playing',reason:'',rescue:[],log:[],eventSeq:0,flown:false,engineerBonus:false,navBonus:false,rng};
  let cards=shuffle([...treasures.flatMap(t=>Array(5).fill(t)),...Array(3).fill('Helicòpter'),...Array(2).fill('Sacs')],rng);
  for(const p of s.players)p.hand=cards.splice(0,2);
  s.deck=shuffle([...cards,...Array(3).fill('Puja l’aigua')],rng);
@@ -31,7 +31,7 @@ const player=s=>s.players[s.turn];
 const adjacent=(a,b,diagonal=false)=>a&&b&&a.id!==b.id&&(diagonal?Math.max(Math.abs(a.x-b.x),Math.abs(a.y-b.y))===1:Math.abs(a.x-b.x)+Math.abs(a.y-b.y)===1);
 const neighbors=(s,id,diag=false)=>s.tiles.filter(t=>adjacent(tile(s,id),t,diag));
 const floodCount=s=>[2,2,3,3,3,4,4,5,5][s.water]||5;
-function note(s,m){s.log.unshift(m);s.log=s.log.slice(0,35)}
+function note(s,m){s.eventSeq=(s.eventSeq||0)+1;s.log.unshift(m);s.log=s.log.slice(0,35)}
 function lose(s,msg){s.status='lost';s.reason=msg;note(s,msg)}
 function check(s){
  if(s.status!=='playing')return;
