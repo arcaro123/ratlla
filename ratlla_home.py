@@ -4,6 +4,10 @@ from datetime import datetime
 
 SIZE=(1080,850)
 GAMES=('morris','c4','chess','go','shogi','stratego','dino','mines')
+EXTERNAL_GAMES={
+ 'catan':('Catan','https://arcaro123.github.io/CORONA-CEGA/catan.html'),
+ 'corona_cega':('Corona Cega','https://arcaro123.github.io/CORONA-CEGA/')}
+
 TITLES=dict(morris='Tres en ratlla',c4='4 en ratlla',chess='Escacs',go='Go',shogi='Shogi',stratego='Stratego',dino='Dino Run',mines='Buscamines')
 DESC={
  'morris':('Domina els tres quadrats.','Planifica cada fitxa i anticipa el rival.'),
@@ -24,6 +28,7 @@ def rects():
     result.update({k:(240+(i%3)*274,419+(i//3)*119,260,108) for i,k in enumerate(GAMES[:6])})
     result['stats']=(12,727,194,62)
     result.update({'dino':(240,674,260,108),'mines':(514,674,260,108), 'play':(258,302,124,44), 'continue':(390,302,145,44),'guide':(258,354,200,26)})
+    result.update({'catan':(788,674,260,50),'corona_cega':(788,732,260,50)})
     return result
 
 def contains(r,pos):
@@ -107,8 +112,25 @@ def render(p,selected,points,slots,achievements,slot,mouse=(-1,-1),hover=None,pr
         p.text(TITLES[k],x+137,y+33,22,IVORY,'serif',maxw=114)
         p.text('Seleccionat' if chosen else 'Veure joc  ›',x+137,y+77,12,GOLD if chosen else MUTED,maxw=114)
     for k in GAMES[:6]: game_card(k)
-    p.text('ARCADE',240,654,12,GOLD,'bold'); p.text('02 JOCS',1048,654,11,MUTED,'bold',align='right')
+    p.text('ARCADE',240,654,12,GOLD,'bold'); p.text('02 JOCS',774,654,11,MUTED,'bold',align='right')
+    p.text('ALTRES JOCS',788,654,12,GOLD,'bold'); p.text('02 JOCS',1048,654,11,MUTED,'bold',align='right')
     for k in GAMES[6:]: game_card(k)
+    for k,(label,url) in EXTERNAL_GAMES.items():
+        x,y,w,h=rs[k]; t=intensity(k)
+        p.rect((x,y,w,h),mix(SIDE,ACTIVE,t*.75),mix(LINE,GOLD,t))
+        p.rect((x+4,y+4,44,h-8),BG,LINE)
+        cx,cy=x+26,y+25
+        if k=='catan':
+            points=((cx-14,cy),(cx-7,cy-12),(cx+7,cy-12),(cx+14,cy),(cx+7,cy+12),(cx-7,cy+12))
+            for i,a in enumerate(points): p.line(a,points[(i+1)%6],GOLD,2)
+            p.line((cx-6,cy+5),(cx-6,cy-2),IVORY,2); p.line((cx-8,cy-2),(cx,cy-9),IVORY,2); p.line((cx,cy-9),(cx+8,cy-2),IVORY,2); p.line((cx+6,cy-2),(cx+6,cy+5),IVORY,2); p.line((cx-6,cy+5),(cx+6,cy+5),IVORY,2)
+        else:
+            points=((cx-14,cy-8),(cx-8,cy+7),(cx+8,cy+7),(cx+14,cy-8),(cx+5,cy-1),(cx,cy-12),(cx-5,cy-1),(cx-14,cy-8))
+            for a,b in zip(points,points[1:]): p.line(a,b,GOLD,2)
+            p.line((cx-8,cy+11),(cx+8,cy+11),GOLD,2)
+        p.text(label,x+58,y+4,20,IVORY,'serif',maxw=174)
+        p.text('Obrir joc web  ›',x+58,y+28,12,GOLD if t>0 else MUTED,maxw=174)
+
     p.line((240,794),(1048,794),LINE,1); p.text('Selecciona un joc · Retorn per jugar',240,810,13,MUTED); p.text(f'{slots} partides desades  /  {achievements} assoliments',1048,810,13,MUTED,align='right',maxw=390)
     if selected=='stratego':p.text('Foto: AWFly · CC BY-SA 4.0 · retall',1045,377,10,IVORY,align='right')
 
