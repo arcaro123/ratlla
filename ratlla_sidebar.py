@@ -113,7 +113,7 @@ def open_external_game(key):
     if sys.platform == 'emscripten':
         import json
         import platform
-        platform.window.eval('window.location.assign('+json.dumps(url)+')')
+        platform.window.eval('(window.ratllaOpenExternal || (url => window.location.assign(url)))('+json.dumps(url)+')')
     else:
         import webbrowser
         webbrowser.open(url)
