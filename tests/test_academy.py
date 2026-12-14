@@ -286,7 +286,7 @@ import ratlla_sidebar as sidebar
 assert len(home.GAMES)==8 and not set(home.GAMES)&set(home.EXTERNAL_GAMES)
 assert home.EXTERNAL_GAMES=={
     "catan":("Catan","https://arcaro123.github.io/CORONA-CEGA/catan.html"),
-    "corona_cega":("Corona Cega","https://arcaro123.github.io/CORONA-CEGA/"),
+    "corona_cega":("Kronos","https://arcaro123.github.io/CORONA-CEGA/"),
     "illa":("L’Illa Prohibida","https://arcaro123.github.io/ratlla/illa-prohibida/")}
 pg=main.pygame
 rs=home.rects()
@@ -311,4 +311,4 @@ try:
     assert opened==list(home.EXTERNAL_GAMES)
 finally:
     sidebar.open_external_game=original
-print("External Catan and Corona Cega library links, layout and scaled routing passed.")
+print("External Catan and Kronos library links, layout and scaled routing passed.")
