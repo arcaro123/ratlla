@@ -16,7 +16,8 @@ external_navigation="""
 (() => {
   const links = new Set([
     "https://arcaro123.github.io/CORONA-CEGA/catan.html",
-    "https://arcaro123.github.io/CORONA-CEGA/"
+    "https://arcaro123.github.io/CORONA-CEGA/",
+    "https://arcaro123.github.io/ratlla/illa-prohibida/"
   ]);
   let leaving = false;
   let previousHandler = null;
