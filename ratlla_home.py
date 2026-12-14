@@ -281,7 +281,18 @@ class PygamePainter:
             self.surface.blit(self.custom_background,(x,y)); return
         if key not in self.images:
             if name in _EXTERNAL_COVERS:
-                self.images[key]=_external_thumbnail(self.pg,name,(w,h))
+                try:
+                    self.images[key]=_external_thumbnail(self.pg,name,(w,h))
+                except Exception as exc:
+                    # Optional artwork must never stop the library from loading.
+                    print("RATLLA external cover:",name,exc)
+                    self.images[key]=self.pg.Surface((w,h))
+                    self.images[key].fill(PANEL)
+                    try:
+                        if 'external_cover' in globals():
+                            self.images[key]=self.pg.transform.smoothscale(external_cover(self.pg,name[:-9]),(w,h))
+                    except Exception:
+                        pass
                 self.surface.blit(self.images[key],(x,y))
                 return
             try:
