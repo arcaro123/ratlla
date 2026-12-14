@@ -51,6 +51,9 @@ q.players[0].gear=['Bateria'];assert.ok(J.share(q,0,0,1));assert.equal(q.players
 const art=Array.from({length:24},(_,i)=>A.terrain(i));assert.equal(new Set(art).size,24);
 assert.ok(art.every(x=>x.startsWith('<svg')&&x.endsWith('</svg>')&&!/NaN|undefined/.test(x)));
 assert.equal(new Set(['eggs','young','adults'].map(k=>A.creature(k))).size,3);
+const textureWindow={};new Function('window',fs.readFileSync(path.join(base,'creature-textures.js'),'utf8'))(textureWindow);
+const textures=textureWindow.JungleCreatureTextures;
+assert.equal(Object.keys(textures).length,3);for(const k of ['eggs','young','adults']){const b=Buffer.from(textures[k].split(',')[1],'base64');assert.equal(b.toString('ascii',0,4),'RIFF');assert.equal(b.toString('ascii',8,12),'WEBP');assert.equal(b.readUIntLE(24,3)+1,256);assert.equal(b.readUIntLE(27,3)+1,256);assert.ok(b[20]&16);}
 const html=fs.readFileSync(path.join(base,'index.html'),'utf8'),js=html.match(/<script>\n([\s\S]*)<\/script><\/body>/)[1];new Function(js);
 // Run UI against a small DOM stand-in, including button interactions.
 class El{
@@ -66,9 +69,10 @@ class El{
 const ids=Object.fromEntries([...html.matchAll(/id="([^"]+)"/g)].map(m=>[m[1],new El()]));
 ids.count.value='2';ids.difficulty.value='0';
 const document={getElementById:id=>ids[id],createElement:tag=>new El(tag),createTextNode:t=>{const e=new El();e.textContent=t;return e}};
-const ui=new Function('Jungle','JungleArt','document','matchMedia','confirm','setTimeout','clearTimeout',js+'\nreturn {state:()=>s,select,perform,render};')(J,A,document,()=>({matches:false}),()=>true,()=>1,()=>{});
+const ui=new Function('Jungle','JungleArt','window','document','matchMedia','confirm','setTimeout','clearTimeout',js+'\nreturn {state:()=>s,select,perform,render};')(J,A,textureWindow,document,()=>({matches:false}),()=>true,()=>1,()=>{});
 assert.equal(ids.roles.children.length,6);ids.roles.children[0].onclick();ids.roles.children[2].onclick();assert.equal(ids.start.disabled,false);ids.start.onclick();assert.equal(ui.state().players.length,2);assert.equal(ids.board.children.length,37);
 assert.equal(ids.board.querySelectorAll('[data-tile]').length,24);assert.equal(ids.players.children.length,2);
+const sprites=ids.board.querySelectorAll('[data-tile]').flatMap(cell=>cell.children.filter(x=>x.className==='creature-tokens').flatMap(x=>x.children));assert.equal(sprites.length,9);assert.ok(sprites.every(x=>x.children[0].tag==='img'&&x.children[0].src===textures[x.className.split(' ')[1]]&&x.children[1].tag==='b'));const initial=ui.state().tiles.find(t=>t.eggs);initial.young=2;initial.adults=3;ui.render();const mixed=ids.board.querySelectorAll('[data-tile]').find(x=>+x.dataset.tile===initial.id).children.find(x=>x.className==='creature-tokens');assert.equal(mixed.children.length,3);assert.equal(mixed.children[2].children[1].textContent,'3');initial.young=initial.adults=0;ui.render();
 const target=J.targets(ui.state(),'move')[0];ui.select('move');ui.perform('move',target);assert.equal(ui.state().players[0].tile,target);assert.equal(ui.state().actions,3);
 ui.select('explore');if(J.targets(ui.state(),'explore').length)ui.perform('explore',J.targets(ui.state(),'explore')[0]);
 assert.ok(ids.crystals.children.length===4);ui.state().deck=['egg'];ui.perform('end');assert.equal(ui.state().turn,1);
