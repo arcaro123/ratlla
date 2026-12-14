@@ -38,7 +38,7 @@ window.ratllaNetRequest=async function(url,payload){
  const res=await fetch(url,options);
  const raw=await res.text();
  try{result=JSON.parse(raw)}catch(e){
-   result={retryable:res.status===502||res.status===503||res.status===504||res.status===200,error:res.status===404?"Render encara no té activa la ruta de RATLLA. Revisa el desplegament de Corona Cega.":res.status===502||res.status===503?"El servidor s'està iniciant. Torna a provar.":"El servidor ha retornat una resposta incorrecta (HTTP "+res.status+")."};
+   result={retryable:res.status===502||res.status===503||res.status===504||res.status===200,error:res.status===404?"Render encara no té activa la ruta de RATLLA. Revisa el desplegament de Kronos.":res.status===502||res.status===503?"El servidor s'està iniciant. Torna a provar.":"El servidor ha retornat una resposta incorrecta (HTTP "+res.status+")."};
  }
  if(!res.ok&&!result.error)result={error:"Error del servidor (HTTP "+res.status+")."};
  }catch(e){result={retryable:true,error:e.name==="AbortError"?"El servidor no ha respost. Torna a provar la connexió.":"No hi ha connexió amb Render. Comprova la xarxa o el desplegament."}}
