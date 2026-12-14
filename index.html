@@ -6,17 +6,36 @@
     "https://arcaro123.github.io/CORONA-CEGA/"
   ]);
   let leaving = false;
+  let previousHandler = null;
+  let previousCanClose;
+  let runtimeConfig;
+  function restoreNavigationGuard() {
+    if (!leaving) return;
+    leaving = false;
+    window.onbeforeunload = previousHandler;
+    if (runtimeConfig) runtimeConfig.can_close = previousCanClose;
+    runtimeConfig = null;
+  }
   window.addEventListener("beforeunload", event => {
     if (leaving) event.stopImmediatePropagation();
   }, true);
-  window.addEventListener("pageshow", () => { leaving = false; });
+  window.addEventListener("pageshow", restoreNavigationGuard);
   window.ratllaOpenExternal = url => {
-    if (!links.has(url)) return;
+    if (!links.has(url) || leaving) return;
     leaving = true;
+    previousHandler = window.onbeforeunload;
+    runtimeConfig = window.config;
+    if (runtimeConfig) {
+      previousCanClose = runtimeConfig.can_close;
+      runtimeConfig.can_close = 1;
+    }
+    // Pygbag also installs a property-based close warning. Remove it only
+    // for the two explicit menu links, not for normal reloads or tab closes.
+    window.onbeforeunload = null;
     try {
       window.location.assign(url);
     } catch (error) {
-      leaving = false;
+      restoreNavigationGuard();
       throw error;
     }
   };
