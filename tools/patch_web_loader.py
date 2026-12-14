@@ -10,7 +10,7 @@ assert '<div id="infobox">' in html and "</body>" in html and "</head>" in html
 # Keep Pygbag's original element: its Python/JS updates it during download,
 # package installation and the mandatory media gesture.
 html=html.replace('<html lang="en-us">','<html lang="ca">',1)
-# Register before the asynchronous Pygbag runtime can attach unload handlers.
+# Keep Pygbag's site script first; register navigation inside the original head.
 external_navigation="""
 <script id="ratlla-external-navigation">
 (() => {
@@ -37,7 +37,8 @@ external_navigation="""
 </script>
 """
 assert '<html lang="ca">' in html
-html=html.replace('<html lang="ca">','<html lang="ca">'+external_navigation,1)
+html=html.replace("</head>",external_navigation+"\n</head>",1)
+assert html.index('id="site"') < html.index('id="ratlla-external-navigation"'), "Pygbag bootstrap must remain first"
 html=html.replace("<title>ratlla</title>","<title>RATLLA · Col·lecció d'estratègia</title>",1)
 html=html.replace("Loading, please wait ...","Carregant RATLLA…",1)
 html=html.replace('msg  = "Ready to start ! Please click/touch page"','msg  = "Ready to start ! Please click/touch page"',1)
