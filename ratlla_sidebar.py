@@ -1,5 +1,5 @@
 """Persistent RATLLA navigation: shared coordinates, no changes to game rules."""
-from ratlla_home import (SIZE, NAV, SIDE, LINE, ACTIVE, GOLD, IVORY, MUTED, DIM,
+from ratlla_home import (SIZE, NAV, SIDE, LINE, ACTIVE, GOLD, IVORY, MUTED, DIM, EXTERNAL_GAMES,
                          PygamePainter, rects, contains, icon, logo, mix)
 
 WIDTH = 218
@@ -111,6 +111,18 @@ def navigate(app, key):
         app.shop_msg = None
 
 
+def open_external_game(key):
+    import sys
+    url=EXTERNAL_GAMES[key][1]
+    if sys.platform == 'emscripten':
+        import json
+        import platform
+        platform.window.eval('window.location.assign('+json.dumps(url)+')')
+    else:
+        import webbrowser
+        webbrowser.open(url)
+
+
 def route(pg, app, events, sidebar, content):
     """Consume sidebar clicks before converting the remaining game coordinates."""
     if sidebar is None:
@@ -133,6 +145,13 @@ def route(pg, app, events, sidebar, content):
                 continue
             if event.type == pg.MOUSEBUTTONDOWN:
                 app._sidebar_pending = None
+                if event.button == 1 and app.state == 'main':
+                    x,y,w,h=content
+                    point=((event.pos[0]-x)*SIZE[0]/w,(event.pos[1]-y)*SIZE[1]/h)
+                    hit=next((k for k in EXTERNAL_GAMES if contains(rects()[k],point)),None)
+                    if hit is not None:
+                        open_external_game(hit)
+                        return [e for e in events if e.type == pg.QUIT]
         if event.type == pg.KEYDOWN:
             app._sidebar_pending = None
         remaining.append(event)
