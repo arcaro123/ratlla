@@ -5,7 +5,7 @@ const treasures=['Terra','Aire','Foc','Aigua'];
 const roles=[
  {name:'Exploradora',power:'Pot caminar i reforçar en diagonal.',color:'#efb46c',start:1},
  {name:'Enginyer',power:'Pot reforçar dues zones per acció.',color:'#e18181',start:2},
- {name:'Pilot',power:'Un vol lliure per torn a qualsevol zona emergida.',color:'#8bc9ef',start:0},
+ {name:'Pilot',power:'Un vol per torn, per una acció, a qualsevol zona emergida.',color:'#8bc9ef',start:0},
  {name:'Missatgera',power:'Pot donar cartes des de qualsevol lloc.',color:'#f0d47a',start:3},
  {name:'Bussejador',power:'Pot travessar zones inundades o enfonsades.',color:'#a7d7a4',start:4},
  {name:'Navegant',power:'Pot moure un company fins a dues caselles.',color:'#c7a6eb',start:5}
@@ -18,7 +18,7 @@ function create(count=2,difficulty=0,rng=Math.random){
  if(![2,3,4].includes(count)||!Number.isInteger(difficulty)||difficulty<0||difficulty>3)throw Error('Configuració incorrecta');
  const ids=shuffle(names.map((_,i)=>i),rng),tiles=ids.map((id,i)=>({id,name:names[id],x:coords[i][0],y:coords[i][1],state:0,treasure:id>=6&&id<=13?treasures[Math.floor((id-6)/2)]:null}));
  const playerRoles=shuffle(roles.map((_,i)=>i),rng).slice(0,count);
- const s={tiles,players:playerRoles.map(role=>({role,pos:roles[role].start,hand:[]})),turn:0,round:1,actions:3,water:[0,1,2,3][difficulty],found:[],flood:shuffle(ids,rng),floodDiscard:[],deck:[],discard:[],status:'playing',reason:'',rescue:[],log:[],flown:false,engineerBonus:false,navBonus:false,rng};
+ const s={tiles,players:playerRoles.map(role=>({role,pos:roles[role].start,hand:[]})),turn:0,round:1,actions:3,water:[0,1,2,3][difficulty],found:[],flood:shuffle(ids,rng),floodDiscard:[],deck:[],discard:[],phase:'actions',status:'playing',reason:'',rescue:[],log:[],flown:false,engineerBonus:false,navBonus:false,rng};
  let cards=shuffle([...treasures.flatMap(t=>Array(5).fill(t)),...Array(3).fill('Helicòpter'),...Array(2).fill('Sacs')],rng);
  for(const p of s.players)p.hand=cards.splice(0,2);
  s.deck=shuffle([...cards,...Array(3).fill('Puja l’aigua')],rng);
@@ -60,7 +60,7 @@ function diverTargets(s,p){
 }
 function moveTargets(s,p=player(s)){return p.role===4?diverTargets(s,p):reachable(s,p)}
 function rescueTargets(s,i){const p=s.players[i];return p.role===2?s.tiles.filter(t=>t.state<2).map(t=>t.id):moveTargets(s,p)}
-const ready=s=>s.status==='playing'&&!s.rescue.length&&!s.players.some(p=>p.hand.length>5);
+const ready=s=>s.status==='playing'&&s.phase==='actions'&&!s.rescue.length&&!s.players.some(p=>p.hand.length>5);
 function spend(s){if(s.actions<=0)return false;s.actions--;s.engineerBonus=false;return true}
 function act(s,kind,id,extra){
  if(!ready(s))return false;
@@ -93,5 +93,5 @@ function advance(s){if(s.status!=='playing'||s.phase!=='flood'||s.rescue.length|
  while(s.pendingFlood>0&&s.status==='playing'&&!s.rescue.length){s.pendingFlood--;floodOne(s)}
  if(s.pendingFlood===0&&!s.rescue.length&&s.status==='playing'){s.turn=(s.turn+1)%s.players.length;if(s.turn===0)s.round++;s.actions=3;s.flown=false;s.phase='actions';note(s,'Torn de '+roles[player(s).role].name+'.')}
 }
-root.Island={create,treasures,roles,tile,player,neighbors,floodCount,moveTargets,rescueTargets,ready,act,special,escape,discard,rescue,end,advance};
+root.Island={create,treasures,roles,tile,player,neighbors,floodCount,moveTargets,rescueTargets,reachable,ready,act,special,escape,discard,rescue,end,advance};
 })(typeof globalThis!=='undefined'?globalThis:this);
