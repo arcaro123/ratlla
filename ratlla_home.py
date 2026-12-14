@@ -7,7 +7,8 @@ SIZE=(1080,850)
 GAMES=('morris','c4','chess','go','shogi','stratego','dino','mines')
 EXTERNAL_GAMES={
  'catan':('Catan','https://arcaro123.github.io/CORONA-CEGA/catan.html'),
- 'corona_cega':('Corona Cega','https://arcaro123.github.io/CORONA-CEGA/')}
+ 'corona_cega':('Corona Cega','https://arcaro123.github.io/CORONA-CEGA/'),
+ 'illa':("L’Illa Prohibida",'https://arcaro123.github.io/ratlla/illa-prohibida/')}
 
 TITLES=dict(morris='Tres en ratlla',c4='4 en ratlla',chess='Escacs',go='Go',shogi='Shogi',stratego='Stratego',dino='Dino Run',mines='Buscamines')
 DESC={
@@ -26,10 +27,10 @@ ASSETS=os.path.join(os.path.dirname(os.path.abspath(__file__)),'assets','home')
 def rects():
     result={k:(12,193+i*56,194,48) for i,(k,_) in enumerate(NAV)}
     # Eight strategy games (including the two external games), same-size cards.
-    strategy=GAMES[:6]+tuple(EXTERNAL_GAMES)
-    result.update({k:(240+(i%3)*274,365+(i//3)*98,260,92) for i,k in enumerate(strategy)})
+    strategy=GAMES[:6]+('catan','corona_cega')
+    result.update({k:(240+(i%3)*274,322+(i//3)*82,260,76) for i,k in enumerate(strategy)})
     result['stats']=(12,727,194,62)
-    result.update({'dino':(240,683,260,92),'mines':(514,683,260,92), 'play':(258,263,124,39), 'continue':(390,263,145,39),'guide':(258,305,200,26)})
+    result.update({'dino':(240,588,260,76),'mines':(514,588,260,76),'illa':(240,696,260,76), 'play':(258,232,124,36), 'continue':(390,232,145,36),'guide':(258,271,200,24)})
     return result
 
 def contains(r,pos):
@@ -93,32 +94,40 @@ def render(p,selected,points,slots,achievements,slot,mouse=(-1,-1),hover=None,pr
     p.rect((858,33,190,45),SIDE,LINE); p.circle((878,55),9,None,GOLD,2); p.circle((878,55),5,None,GOLD,1); p.text(f'{points:,}'.replace(',','.')+' PTS',1035,45,19,GOLD,'bold',align='right',maxw=140)
     p.line((240,94),(1048,94),LINE,1)
     # Hero: artwork is an independent crop; text and controls remain live.
-    p.rect((240,108,808,230),BG); p.image(selected+'_hero.jpg',(538,113,505,220)); p.rect((240,108,808,230),None,GOLD,1)
-    p.rect((240,108,4,230),GOLD)
-    p.text('JOC DESTACAT  /  '+('ESTRATÈGIA' if selected in GAMES[:6] else 'ARCADE'),258,127,12,GOLD,'bold',maxw=276)
-    p.text(TITLES[selected],258,155,40,IVORY,'serif',maxw=288)
-    for i,line in enumerate(DESC[selected]): p.text(line,258,202+i*18,15,IVORY if i==0 else MUTED,'bold' if i==0 else 'sans',maxw=284)
+    p.rect((240,108,808,188),BG); p.image(selected+'_hero.jpg',(538,113,505,178)); p.rect((240,108,808,188),None,GOLD,1)
+    p.rect((240,108,4,188),GOLD)
+    p.text('JOC DESTACAT  /  '+('ESTRATÈGIA' if selected in GAMES[:6] else 'ARCADE'),258,118,12,GOLD,'bold',maxw=276)
+    p.text(TITLES[selected],258,140,34,IVORY,'serif',maxw=288)
+    for i,line in enumerate(DESC[selected]): p.text(line,258,179+i*16,13,IVORY if i==0 else MUTED,'bold' if i==0 else 'sans',maxw=284)
     for k,label,primary in [('play','JUGAR  ›',True),('continue','CONTINUAR',False)]:
         if k=='continue' and slot is None: continue
         r=rs[k]; t=intensity(k); fill=mix(GOLD,(220,185,126),t*.55) if primary else mix(SIDE,ACTIVE,t); fill=mix(fill,SIDE,.22) if pressed and contains(r,mouse) else fill
         p.rect(r,fill,GOLD); p.text(label,r[0]+r[2]//2,r[1]+10,15,SIDE if primary else IVORY,'bold',align='center',maxw=r[2]-12)
-    icon(p,'guide',258,307,MUTED); p.text('Com es juga',285,309,14,IVORY if intensity('guide') else MUTED,'sans')
-    p.text('ESTRATÈGIA',240,345,12,GOLD,'bold'); p.text('08 JOCS',1048,345,11,MUTED,'bold',align='right')
+    icon(p,'guide',258,272,MUTED); p.text('Com es juga',285,274,13,IVORY if intensity('guide') else MUTED,'sans')
+    p.text('ESTRATÈGIA',240,302,12,GOLD,'bold'); p.text('08 JOCS',1048,302,11,MUTED,'bold',align='right')
     def game_card(k):
         x,y,w,h=rs[k]; t=intensity(k); chosen=k==selected; external=k in EXTERNAL_GAMES
         edge=GOLD if chosen else mix(LINE,GOLD,t)
         p.rect((x,y,w,h),mix(SIDE,ACTIVE,t*.55))
-        p.image(k+'_card.jpg',(x+3,y+3,123,h-6))
+        if k=='illa':
+            p.rect((x+3,y+3,123,h-6),(31,85,101))
+            for j,(dx,dy) in enumerate(((45,7),(27,20),(45,20),(63,20),(27,33),(45,33),(63,33),(45,46))):
+                p.rect((x+dx,y+dy,17,12),(104,148,105) if j not in (2,5) else (70,147,172),GOLD)
+            p.text('◆',x+54,y+23,15,IVORY,'bold',align='center')
+        else:
+            p.image(k+'_card.jpg',(x+3,y+3,123,h-6))
         p.rect((x,y,w,h),None,edge,2 if chosen else 1)
-        p.text('ESTRATÈGIA' if external or k in GAMES[:6] else 'ARCADE',x+137,y+10,10,GOLD,'bold',maxw=114)
-        p.text(EXTERNAL_GAMES[k][0] if external else TITLES[k],x+137,y+27,22,IVORY,'serif',maxw=114)
-        p.text('Obrir joc  ›' if external else 'Seleccionat' if chosen else 'Veure joc  ›',x+137,y+64,12,GOLD if chosen or t>0 else MUTED,maxw=114)
-    for k in GAMES[:6]+tuple(EXTERNAL_GAMES): game_card(k)
-    p.text('ARCADE',240,663,12,GOLD,'bold'); p.text('02 JOCS',1048,663,11,MUTED,'bold',align='right')
+        p.text('COOPERATIU' if k=='illa' else 'ESTRATÈGIA' if external or k in GAMES[:6] else 'ARCADE',x+137,y+6,10,GOLD,'bold',maxw=114)
+        p.text(EXTERNAL_GAMES[k][0] if external else TITLES[k],x+137,y+20,20,IVORY,'serif',maxw=114)
+        p.text('Obrir joc  ›' if external else 'Seleccionat' if chosen else 'Veure joc  ›',x+137,y+50,12,GOLD if chosen or t>0 else MUTED,maxw=114)
+    for k in GAMES[:6]+('catan','corona_cega'): game_card(k)
+    p.text('ARCADE',240,568,12,GOLD,'bold'); p.text('02 JOCS',1048,568,11,MUTED,'bold',align='right')
     for k in GAMES[6:]: game_card(k)
+    p.text('JOCS COOPERATIUS',240,676,12,GOLD,'bold'); p.text('01 JOC',1048,676,11,MUTED,'bold',align='right')
+    game_card('illa')
 
     p.line((240,794),(1048,794),LINE,1); p.text('Selecciona un joc · Retorn per jugar',240,810,13,MUTED); p.text(f'{slots} partides desades  /  {achievements} assoliments',1048,810,13,MUTED,align='right',maxw=390)
-    if selected=='stratego':p.text('Foto: AWFly · CC BY-SA 4.0 · retall',1040,320,10,IVORY,align='right')
+    if selected=='stratego':p.text('Foto: AWFly · CC BY-SA 4.0 · retall',1040,280,10,IVORY,align='right')
 
 def stratego_art(p,r):
     x,y,w,h=r
