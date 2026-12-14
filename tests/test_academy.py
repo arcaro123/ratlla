@@ -286,7 +286,8 @@ import ratlla_sidebar as sidebar
 assert len(home.GAMES)==8 and not set(home.GAMES)&set(home.EXTERNAL_GAMES)
 assert home.EXTERNAL_GAMES=={
     "catan":("Catan","https://arcaro123.github.io/CORONA-CEGA/catan.html"),
-    "corona_cega":("Corona Cega","https://arcaro123.github.io/CORONA-CEGA/")}
+    "corona_cega":("Corona Cega","https://arcaro123.github.io/CORONA-CEGA/"),
+    "illa":("L’Illa Prohibida","https://arcaro123.github.io/ratlla/illa-prohibida/")}
 pg=main.pygame
 rs=home.rects()
 for key in home.EXTERNAL_GAMES:
