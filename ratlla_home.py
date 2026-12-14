@@ -8,7 +8,8 @@ GAMES=('morris','c4','chess','go','shogi','stratego','dino','mines')
 EXTERNAL_GAMES={
  'catan':('Catan','https://arcaro123.github.io/CORONA-CEGA/catan.html'),
  'corona_cega':('Kronos','https://arcaro123.github.io/CORONA-CEGA/'),
- 'illa':("L’Illa Prohibida",'https://arcaro123.github.io/ratlla/illa-prohibida/')}
+ 'illa':("L’Illa Prohibida",'https://arcaro123.github.io/ratlla/illa-prohibida/'),
+ 'selva':("La Selva Prohibida",'https://arcaro123.github.io/ratlla/selva-prohibida/')}
 
 TITLES=dict(morris='Tres en ratlla',c4='4 en ratlla',chess='Escacs',go='Go',shogi='Shogi',stratego='Stratego',dino='Dino Run',mines='Buscamines')
 DESC={
@@ -30,7 +31,7 @@ def rects():
     strategy=GAMES[:6]+('catan','corona_cega')
     result.update({k:(240+(i%3)*274,322+(i//3)*82,260,76) for i,k in enumerate(strategy)})
     result['stats']=(12,727,194,62)
-    result.update({'dino':(240,588,260,76),'mines':(514,588,260,76),'illa':(240,696,260,76), 'play':(258,232,124,36), 'continue':(390,232,145,36),'guide':(258,271,200,24)})
+    result.update({'dino':(240,588,260,76),'mines':(514,588,260,76),'illa':(240,696,260,76),'selva':(514,696,260,76), 'play':(258,232,124,36), 'continue':(390,232,145,36),'guide':(258,271,200,24)})
     return result
 
 def contains(r,pos):
@@ -109,7 +110,16 @@ def render(p,selected,points,slots,achievements,slot,mouse=(-1,-1),hover=None,pr
         x,y,w,h=rs[k]; t=intensity(k); chosen=k==selected; external=k in EXTERNAL_GAMES
         edge=GOLD if chosen else mix(LINE,GOLD,t)
         p.rect((x,y,w,h),mix(SIDE,ACTIVE,t*.55))
-        if k=='illa':
+        if k=='selva':
+            p.rect((x+3,y+3,123,h-6),(31,65,46))
+            for i in range(12):
+                tx=x+11+(i*29)%109; ty=y+12+(i*17)%47
+                p.circle((tx,ty),9,(57,103,54))
+                p.circle((tx-2,ty-3),6,(89,131,67))
+            p.rect((x+52,y+13,26,49),(137,149,119),GOLD)
+            p.circle((x+65,y+30),11,(61,125,105),(176,210,167),2)
+            p.rect((x+61,y+42,8,19),(105,156,132))
+        elif k=='illa':
             p.rect((x+3,y+3,123,h-6),(31,85,101))
             for j,(dx,dy) in enumerate(((45,7),(27,20),(45,20),(63,20),(27,33),(45,33),(63,33),(45,46))):
                 p.rect((x+dx,y+dy,17,12),(104,148,105) if j not in (2,5) else (70,147,172),GOLD)
@@ -117,14 +127,14 @@ def render(p,selected,points,slots,achievements,slot,mouse=(-1,-1),hover=None,pr
         else:
             p.image(k+'_card.jpg',(x+3,y+3,123,h-6))
         p.rect((x,y,w,h),None,edge,2 if chosen else 1)
-        p.text('COOPERATIU' if k=='illa' else 'ESTRATÈGIA' if external or k in GAMES[:6] else 'ARCADE',x+137,y+6,10,GOLD,'bold',maxw=114)
+        p.text('COOPERATIU' if k in ('illa','selva') else 'ESTRATÈGIA' if external or k in GAMES[:6] else 'ARCADE',x+137,y+6,10,GOLD,'bold',maxw=114)
         p.text(EXTERNAL_GAMES[k][0] if external else TITLES[k],x+137,y+20,20,IVORY,'serif',maxw=114)
         p.text('Obrir joc  ›' if external else 'Seleccionat' if chosen else 'Veure joc  ›',x+137,y+50,12,GOLD if chosen or t>0 else MUTED,maxw=114)
     for k in GAMES[:6]+('catan','corona_cega'): game_card(k)
     p.text('ARCADE',240,568,12,GOLD,'bold'); p.text('02 JOCS',1048,568,11,MUTED,'bold',align='right')
     for k in GAMES[6:]: game_card(k)
-    p.text('JOCS COOPERATIUS',240,676,12,GOLD,'bold'); p.text('01 JOC',1048,676,11,MUTED,'bold',align='right')
-    game_card('illa')
+    p.text('JOCS COOPERATIUS',240,676,12,GOLD,'bold'); p.text('02 JOCS',1048,676,11,MUTED,'bold',align='right')
+    game_card('illa'); game_card('selva')
 
     p.line((240,794),(1048,794),LINE,1); p.text('Selecciona un joc · Retorn per jugar',240,810,13,MUTED); p.text(f'{slots} partides desades  /  {achievements} assoliments',1048,810,13,MUTED,align='right',maxw=390)
     if selected=='stratego':p.text('Foto: AWFly · CC BY-SA 4.0 · retall',1040,280,10,IVORY,align='right')
