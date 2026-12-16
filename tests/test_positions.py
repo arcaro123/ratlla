@@ -1,0 +1,71 @@
+"""Editor: real engine validation, exact objectives, isolated practice and screenshots."""
+import os,copy
+os.environ["SDL_VIDEODRIVER"]="dummy"
+os.environ["SDL_AUDIODRIVER"]="dummy"
+os.environ["PYGAME_HIDE_SUPPORT_PROMPT"]="1"
+import main
+import ratlla_academy as ac
+import ratlla_positions as pos
+import ratlla_editor as ed
+def rejects(d):
+    try:pos.build(d)
+    except ValueError:return
+    raise AssertionError("Invalid position accepted: "+str(d))
+def capture(app,key):
+    main.select_screen(False);app.draw()
+    if os.environ.get(key):
+        main.pygame.display.set_mode((1440,900));main.present(app)
+        main.pygame.image.save(main.pygame.display.get_surface(),os.environ[key])
+def click(app,rect):
+    x,y,w,h=rect
+    app.process([main.pygame.event.Event(main.pygame.MOUSEBUTTONDOWN,button=1,pos=(x+w//2,y+h//2))])
+initial=copy.deepcopy(main.SAVE)
+for k in pos.KINDS:
+    d=pos.fresh(k);g=pos.build(d)
+    assert pos.decode(pos.encode(d))==pos.clean(d)
+    assert pos.from_game(k,g)==pos.clean(d)
+    d,goal,solutions=pos.example(k)
+    assert solutions and all(pos.qualifies(k,pos.build(d),m,goal) for m in solutions),k
+    assert all(m in solutions for m in pos.moves(k,pos.build(d)) if pos.qualifies(k,pos.build(d),m,goal)),k
+d=pos.fresh("c4",True);d["board"][7]=1;rejects(d)
+d=pos.fresh("chess",True);rejects(d)
+d=pos.fresh("chess");d["board"][63]=0;rejects(d)
+d=pos.fresh("go",True);d["board"][0]=2;d["board"][1]=1;d["board"][9]=1;rejects(d)
+d=pos.fresh("morris",True);d["board"][0]=1;rejects(d)
+d=pos.fresh("shogi");d["hands"][0][0]=18;rejects(d)
+d=pos.fresh("stratego");d["board"][42]=3;rejects(d)
+d=pos.fresh("chess");assert pos.from_fen(pos.fen(d))==d
+for invalid in ("R1-invalid","R1-"+("a"*4096),"R1-e30"):
+    try:pos.decode(invalid)
+    except ValueError:pass
+    else:raise AssertionError("Malformed code accepted")
+d,goal,solutions=pos.example("c4");assert 0 in solutions and 4 in solutions
+d,goal,solutions=pos.example("c4","defend");assert goal=="defend" and 3 in solutions and 4 not in solutions
+app=main.App()
+ed.open_editor(app,"chess");capture(app,"RATLLA_EDITOR_CHESS")
+old=copy.deepcopy(app._ed_draft);app._ed_piece=0;ed.edit_cell(app,52)
+assert app._ed_draft["board"][52]==0;ed.undo(app);assert app._ed_draft==old;ed.undo(app,True);assert app._ed_draft["board"][52]==0
+ed.open_editor(app,"shogi");capture(app,"RATLLA_EDITOR_SHOGI")
+ed.open_editor(app,"stratego");capture(app,"RATLLA_EDITOR_STRATEGO")
+ed.open_editor(app,"c4");ed.example(app);assert app.state=="academy_verified"
+capture(app,"RATLLA_VERIFIED")
+ed.submit(app,4);assert app._ed_result is True
+ed.restart(app);ed.submit(app,0);assert app._ed_result is True
+ed.restart(app);ed.submit(app,6);assert app._ed_result is False
+ed.restart(app);ed.submit(app,4);assert app._ed_result is True
+capture(app,"RATLLA_VERIFIED_SUCCESS")
+ed.open_editor(app,"c4");ed.start_practice(app);assert app.state=="academy_custom"
+ed.submit(app,3);assert app._ac_board.grid[3][0]==1
+click(app,ed.PLAY);assert app._ac_board.grid[3][0]==0
+items=[]
+oldstorage=ed.storage
+try:
+    def storage(value=None):
+        if value is None:return items[:]
+        items[:]=value;return True
+    ed.storage=storage;ed.open_editor(app,"chess");ed.save_position(app)
+    assert len(items)==1
+    ed.open_editor(app,"go");ed.load_position(app);assert app._ed_draft["kind"]=="chess"
+finally:ed.storage=oldstorage
+assert main.SAVE==initial,"Practice changed points, save slots or statistics"
+print("PASS: six editor engines, strict validation, portable codes, FEN, exact multiple solutions, undo/redo, separate storage and unchanged normal saves")
