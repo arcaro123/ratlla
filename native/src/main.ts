@@ -11,6 +11,7 @@ import {load,save,legacyProfile,importClassic,settle} from './storage.js';
 import {renderSlots,renderStatistics} from './profile-ui.js';
 import {reward,assist,canAssist,cost,unlocked,refreshAchievements} from './economy.js';
 import {applyCosmetics,renderShop,renderAchievements} from './shop-ui.js';
+import {COACH_PRICE,unlockCoach,trainingDifficulty,observe,loadReviews,saveReviews,type Review} from './training.js';
 import {loadCoach,saveCoach,emptySkill,stage,focus,grade,lesson,missed,winningMoves,captureMoves,type Exercise} from './coach.js';
 import {KINDS,LABELS,sameMove,type BoardKind,type Difficulty,type Move,type GameRecord,type Position} from './types.js';
 
@@ -20,6 +21,8 @@ const coach=loadCoach();let coachKind:BoardKind='c4',challenge:Exercise|null=nul
 const levels:Record<Difficulty,string>={easy:'Fàcil',medium:'Normal',hard:'Difícil',impossible:'Impossible'};
 let screen='Biblioteca',kind:BoardKind='c4',difficulty:Difficulty='medium',mode:GameRecord['mode']='local';
 let game:Game|null=null,source:number|null=null,hint:Move|undefined,notice='',busy=false,request=0,recorded=false;
+let training=false,trainingPending:{before:Position;played:Move}|undefined,lastReview:Review|null=null;const reviews=loadReviews();
+function resetTraining(){training=false;trainingPending=undefined;lastReview=null}
 let replay:GameRecord|null=null,replayStep=0;
 let formation:Game|null=null,formationSource:number|null=null;
 let worker:Worker|null=null;
@@ -28,7 +31,7 @@ function persist(){saveWarning=!save(profile)}
 function cancel(){request++;worker?.terminate();worker=null;busy=false}
 function navigate(page:string){stopTournament();stopOnline();stopMines();stopDino();cancel();screen=page;notice='';render()}
 function start(k:BoardKind,m:GameRecord['mode'],d:Difficulty){
- cancel();challenge=null;kind=k;mode=k==='stratego'?'bot':m;difficulty=d;game=new Game(k,mode,d);source=null;hint=undefined;notice='';recorded=false;screen='Partida';render();
+ cancel();resetTraining();challenge=null;kind=k;mode=k==='stratego'?'bot':m;difficulty=d;game=new Game(k,mode,d);source=null;hint=undefined;notice='';recorded=false;screen='Partida';render();
 }
 function status(g:Game){
  if(g.position.draw)return 'Taules';
@@ -37,23 +40,24 @@ function status(g:Game){
 }
 function active(){return screen==='Partida'&&game!==null}
 function requestAI(isHint=false){
- if(!active()||!game||busy||game.record.finished)return;
+ if(!active()||!game||busy||game.record.finished&&!(training&&trainingPending&&!isHint))return;
  if(isHint&&(hint!==undefined||!canAssist(profile,game.record,'hints')))return;
- const current=game, id=++request;busy=true;notice=isHint?'Analitzant la posició…':'El rival està pensant…';render();
+ const current=game, id=++request, pending=isHint?undefined:trainingPending, reviewOnly=current.record.finished;busy=true;notice=isHint?'Analitzant la posició…':'El rival està pensant…';render();
  try{worker=new Worker(new URL('./ai.worker.ts',import.meta.url),{type:'module'});
  const fail=()=>{if(id!==request)return;cancel();notice='No s’ha pogut completar l’anàlisi. Torna-ho a intentar.';render()};
  worker.onerror=fail;
- worker.onmessage=(e:MessageEvent<{id:number;move?:Move;error?:string}>)=>{
+ worker.onmessage=(e:MessageEvent<{id:number;move?:Move;error?:string;review?:Review|null}>)=>{
   if(id!==request||e.data.id!==id||game!==current||!active())return;
   const m=e.data.move;cancel();
+  if(pending&&training){trainingPending=undefined;if(e.data.review){lastReview=e.data.review;reviews.push(lastReview);if(reviews.length>30)reviews.shift();saveReviews(reviews);coach[lastReview.kind]=observe(coach[lastReview.kind]??emptySkill(),lastReview);saveCoach(coach)}if(reviewOnly){render();return}}
   if(e.data.error||m===undefined||!current.legal().some(x=>sameMove(x,m))){notice='No hi ha cap suggeriment vàlid.';render();return}
   if(isHint){if(!assist(profile,current.record,'hints')){notice='Punts insuficients.';render();return}if(current.record.mode!=='practice'){profile.saved=structuredClone(current.record);persist()}hint=m;notice=m===null?'Suggeriment: passa el torn.':'Suggeriment marcat al tauler.';render()}
   else apply(m);
  };
- worker.postMessage({id,position:current.position,difficulty:isHint?'hard':current.record.difficulty});
+ worker.postMessage({id,position:current.position,difficulty:isHint?'hard':training?trainingDifficulty(coach[current.record.kind]??emptySkill()):current.record.difficulty,review:pending,reviewOnly});
  }catch{cancel();notice='No s’ha pogut iniciar el motor d’IA.';render()}
 }
-function maybeBot(){if(game&&active()&&game.record.mode==='bot'&&game.position.side===1&&!game.record.finished)requestAI()}
+function maybeBot(){if(game&&active()&&(training&&trainingPending||(training||game.record.mode==='bot')&&game.position.side===1&&!game.record.finished))requestAI()}
 function apply(m:Move){
  if(!game||busy)return;
  if(challenge){
@@ -70,7 +74,9 @@ function apply(m:Move){
   if(correct)game.play(m);
   source=null;hint=undefined;notice=correct?'Correcte! Repte resolt.':'Aquesta jugada no compleix l’objectiu. Pots tornar-ho a intentar.';render();return;
  }
+ const before=training&&game.position.side===0?structuredClone(game.position):null;
  if(!game.play(m))return;
+ if(before)trainingPending={before,played:structuredClone(m)};
  source=null;hint=undefined;notice='';
  if(game.record.mode!=='practice'){
   if(game.record.finished&&!recorded){if(settle(profile,game.record)){const earned=reward(profile,game.record,game.position);notice=earned?'+'+earned+' punts':status(game);profile.records.push(structuredClone(game.record));profile.records=profile.records.slice(-100)}else notice='Partida ja registrada. Sense recompensa addicional.';profile.saved=null;recorded=true}
@@ -80,7 +86,7 @@ function apply(m:Move){
  render();maybeBot();
 }
 function chooseCell(i:number){
- if(!game||busy||game.record.finished||(game.record.mode==='bot'&&game.position.side===1))return;
+ if(!game||busy||game.record.finished||((training||game.record.mode==='bot')&&game.position.side===1))return;
  const legal=game.legal(),p=game.position;
  if(p.kind==='c4'||p.kind==='go'){apply(i);return}
  const options=legal.filter((m):m is Array<number|null>=>Array.isArray(m));
@@ -124,14 +130,14 @@ function setupFormation(parent:HTMLElement){
  const row=el('div','row');
  row.append(button('Formació nova',()=>{formation=new Game('stratego','bot',difficulty);formationSource=null;render()}),button('Començar',()=>{
   const p=structuredClone(g.position);p.history={[JSON.stringify([p.side,p.b])]:1};
-  cancel();challenge=null;game=new Game('stratego','bot',difficulty,p);source=null;hint=undefined;notice='';recorded=false;formation=null;navigate('Partida')
+  cancel();resetTraining();challenge=null;game=new Game('stratego','bot',difficulty,p);source=null;hint=undefined;notice='';recorded=false;formation=null;navigate('Partida')
  },'primary'),button('Enrere',()=>navigate('Preparació')));
  p.append(row);parent.append(p)
 }
 function match(parent:HTMLElement){
  if(!game){library(parent);return}
  const g=game;heading(parent,LABELS[g.record.kind],status(g));const layout=el('div','match'),surface=el('section','panel'),tools=el('aside','panel');
- const locked=busy||Boolean(challenge&&challengeDone)||g.record.finished||(g.record.mode==='bot'&&g.position.side===1);
+ const locked=busy||Boolean(challenge&&challengeDone)||g.record.finished||((training||g.record.mode==='bot')&&g.position.side===1);
  surface.append(board(g.position,{source,legal:g.legal(),onCell:chooseCell,locked,hint,last:g.record.moves.at(-1)}));
  if(g.position.kind==='shogi'&&!locked)surface.append(hand(g.position,source,i=>{source=i;render()}));
  tools.append(el('h2','','Partida'),el('p','muted','Jugades: '+g.record.moves.length),el('p','muted',g.record.mode==='bot'?'IA · '+levels[g.record.difficulty]:g.record.mode==='practice'?'Pràctica sense progrés':'Dos jugadors'));
@@ -143,24 +149,39 @@ function match(parent:HTMLElement){
   tools.append(button('Pista',()=>{challengeHelp=true;hint=challengeChoices[0];notice='Observa la casella marcada.';render()},'',locked),button('Resoldre',()=>{if(!challenge)return;challengeHelp=true;if(challengeChoices.length)apply(challengeChoices[0])},'',locked),button('Tornar a intentar',()=>{if(challenge)startChallenge(challenge)}),button('Acadèmia',()=>navigate('Acadèmia')));
   layout.append(surface,tools);parent.append(layout);return
  }
+ if(training){
+  tools.prepend(el('h2','','Entrenador personal'),el('p','status','Nivell adaptatiu '+stage(coach[g.record.kind]??emptySkill())+' / 5'));
+  if(lastReview)tools.append(el('p','notice',lastReview.message),el('p','muted',lastReview.proof==='tactical'?'Comprovació tàctica':'Estimació del motor'));
+  if(!busy&&(trainingPending||g.position.side===1&&!g.record.finished))tools.append(button('Reintentar entrenador',()=>requestAI()));
+  tools.append(button('Finalitzar entrenament',()=>{resetTraining();navigate('Acadèmia')}));
+  layout.append(surface,tools);parent.append(layout);return
+ }
  tools.append(button('Demanar pista · '+(profile.items.hints&&g.record.mode!=='practice'?'1 ús':cost(g.record,'hints')+' punts'),()=>requestAI(true),'',locked||hint!==undefined||!canAssist(profile,g.record,'hints')));
  if(g.record.mode==='bot'&&g.position.side===1&&!busy&&!g.record.finished)tools.append(button('Reintentar IA',()=>requestAI()));
  if(!g.record.finished&&['local','bot'].includes(g.record.mode))tools.append(button('Desar partida',()=>navigate('Desaments')));
- if(!recorded)tools.append(button('Desfer jugada · '+(profile.items.undos&&g.record.mode!=='practice'?'1 ús':cost(g.record,'undos')+' punts'),()=>{if(!canAssist(profile,g.record,'undos'))return;cancel();if(!g.undo())return;assist(profile,g.record,'undos');if(g.record.mode==='bot'&&g.position.side===1)g.undo();source=null;hint=undefined;notice='';if(g.record.mode!=='practice'){profile.saved=structuredClone(g.record);persist()}render();maybeBot()},'',!g.record.moves.length||!canAssist(profile,g.record,'undos')));
+ if(!recorded)tools.append(button('Desfer jugada · '+(profile.items.undos&&g.record.mode!=='practice'?'1 ús':cost(g.record,'undos')+' punts'),()=>{if(!canAssist(profile,g.record,'undos'))return;cancel();if(!g.undo())return;assist(profile,g.record,'undos');if((training||g.record.mode==='bot')&&g.position.side===1)g.undo();source=null;hint=undefined;notice='';if(g.record.mode!=='practice'){profile.saved=structuredClone(g.record);persist()}render();maybeBot()},'',!g.record.moves.length||!canAssist(profile,g.record,'undos')));
  tools.append(button('Reiniciar',()=>{if(g.record.mode==='practice'){practicePosition(g.record.initial);return}if(g.record.kind==='stratego'){formation=new Game('stratego','bot',g.record.difficulty);formationSource=null;navigate('Formació')}else start(g.record.kind,g.record.mode,g.record.difficulty)}),button('Tornar a la biblioteca',()=>navigate('Biblioteca')));
  layout.append(surface,tools);parent.append(layout);
 }
-function practicePosition(p:Position){cancel();challenge=null;game=new Game(p.kind,'practice','medium',p);source=null;hint=undefined;recorded=false;navigate('Partida')}
+function practicePosition(p:Position){cancel();resetTraining();challenge=null;game=new Game(p.kind,'practice','medium',p);source=null;hint=undefined;recorded=false;navigate('Partida')}
 function startChallenge(e:Exercise){
- cancel();challenge=e;challengeDone=false;challengeHelp=false;challengeStep=0;challengeChoices=e.solutions.slice();game=new Game(e.kind,'practice','medium',e.position);source=null;hint=undefined;recorded=false;navigate('Partida')
+ cancel();resetTraining();challenge=e;challengeDone=false;challengeHelp=false;challengeStep=0;challengeChoices=e.solutions.slice();game=new Game(e.kind,'practice','medium',e.position);source=null;hint=undefined;recorded=false;navigate('Partida')
 }
 const guides:Record<BoardKind,string>={morris:'Completa una línia de tres. Després de col·locar les fitxes, mou-les per crear amenaces.',c4:'Alinea quatre fitxes en horitzontal, vertical o diagonal. Vigila les columnes que permeten una victòria rival.',chess:'Protegeix el rei, desenvolupa peces i busca escac i mat.',go:'Connecta grups i protegeix les llibertats. Dos passis finalitzen la partida.',shogi:'Les peces capturades poden tornar al tauler. Vigila les promocions i protegeix el rei.',stratego:'Protegeix la bandera i dedueix els rangs rivals a partir de la informació revelada.'};
+function startTraining(k:BoardKind){
+ if(!profile.coachUnlocked||k==='stratego')return;
+ cancel();resetTraining();training=true;challenge=null;game=new Game(k,'practice',trainingDifficulty(coach[k]??emptySkill()));source=null;hint=undefined;recorded=false;navigate('Partida')
+}
 function academy(parent:HTMLElement){
  heading(parent,'Acadèmia i entrenador','Entrena les teves habilitats per separat en cada joc.');
  const p=el('section','panel'),row=el('div','row');
  for(const k of KINDS)row.append(button(LABELS[k],()=>{coachKind=k;notice='';render()},coachKind===k?'active':''));
  p.append(row,el('h2','',LABELS[coachKind]),el('p','',guides[coachKind]));
  const skill=coach[coachKind]??emptySkill(),weak=focus(skill);
+ if(!profile.coachUnlocked)p.append(el('p','muted','Entrenador personal: 5.000 punts · partida adaptativa i revisió de decisions.'),button('Desbloquejar entrenador · 5000 punts',()=>{if(unlockCoach(profile)){persist();render()}},'primary',profile.points<COACH_PRICE));
+ else{p.append(button('Jugar contra l’entrenador',()=>startTraining(coachKind),'primary',coachKind==='stratego'));
+ const recent=reviews.filter(r=>r.kind===coachKind).slice(-5).reverse();for(const r of recent){const item=el('section','panel');item.append(el('p','',r.message),el('p','muted',r.proof==='tactical'?'Comprovació tàctica':'Estimació del motor'),button('Veure alternativa',()=>{practicePosition(r.before);hint=r.suggestion;render()}));p.append(item)}
+ }
  p.append(el('p','status','Nivell adaptatiu '+stage(skill)+' / 5'),el('p','muted','Exercicis: '+skill.moves+' · Encerts sense ajuda: '+skill.best),el('p','muted','Atac: '+skill.attackGood+'/'+skill.attacks+' · Defensa: '+skill.defenseGood+'/'+skill.defenses),el('p','','Prioritat: '+(weak==='balanced'?'Equilibrada':weak==='attack'?'Atac':'Defensa')));
  const actions=el('div','row');
  for(const goal of (coachKind==='go'?['capture','capture2']:['win','defend','win2']) as Exercise['goal'][]){
@@ -189,7 +210,7 @@ function previousStatistics(parent:HTMLElement){
  const panel=el('section','panel');for(const k of KINDS){let n=0,w=0,l=0,d=0;for(const r of profile.records.filter(x=>x.kind===k)){try{const g=Game.restore(r);if(!g.record.finished)continue;n++;if(g.position.draw)d++;else if(g.position.winner===0)w++;else l++}catch{/* Ignore incompatible records. */}}panel.append(el('p','',LABELS[k]+' · '+n+' partides · J1: '+w+' · J2: '+l+' · Taules: '+d))}parent.append(panel)
 }
 function statistics(parent:HTMLElement){heading(parent,'Estadístiques','Resultats acumulats del perfil');renderStatistics(parent,profile)}
-function resumeRecord(r:GameRecord){try{if(r.mode==='bot'&&!unlocked(profile,r.difficulty))return;cancel();challenge=null;game=Game.restore(r);kind=game.record.kind;mode=game.record.mode;difficulty=game.record.difficulty;recorded=game.record.finished;source=null;hint=undefined;profile.saved=structuredClone(game.record);persist();navigate('Partida');maybeBot()}catch{notice='No s’ha pogut recuperar la partida.';render()}}
+function resumeRecord(r:GameRecord){try{if(r.mode==='bot'&&!unlocked(profile,r.difficulty))return;cancel();resetTraining();challenge=null;game=Game.restore(r);kind=game.record.kind;mode=game.record.mode;difficulty=game.record.difficulty;recorded=game.record.finished;source=null;hint=undefined;profile.saved=structuredClone(game.record);persist();navigate('Partida');maybeBot()}catch{notice='No s’ha pogut recuperar la partida.';render()}}
 function settings(parent:HTMLElement){
  heading(parent,'Configuració','Desament i preferències');
  const p=el('section','panel');p.append(el('p','muted','El desament natiu és independent del clàssic. No s’ha modificat el progrés anterior.'));
