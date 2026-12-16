@@ -1,5 +1,5 @@
 import {el,button} from './dom.js';
-import {clearSlot,storeSlot,type Profile} from './storage.js';
+import {clearSlot,storeSlot,recoverClassicSlot,type Profile} from './storage.js';
 import {LEVELS,unlocked} from './economy.js';
 import {LABELS,KINDS,type GameRecord} from './types.js';
 export function renderSlots(parent:HTMLElement,p:Profile,current:GameRecord|null,resume:(r:GameRecord)=>void,changed:()=>void){
@@ -14,7 +14,7 @@ export function renderSlots(parent:HTMLElement,p:Profile,current:GameRecord|null
    if(current&&!current.finished&&['local','bot'].includes(current.mode))card.append(button(slot?'Substituir amb partida actual':'Desar partida actual',()=>{if(slot&&!confirm('Substituir aquest desament?'))return;msg=storeSlot(p,i,current)?'Partida desada.':'No es pot desar aquesta partida.';changed();render()}));
    grid.append(card)
   });body.append(grid);
-  const old=p.legacySlots.filter(Boolean).length;if(old)body.append(el('p','notice',old+' desaments clàssics conservats en format original. Encara cal obrir-los a la versió clàssica.'));
+  const old=p.legacySlots.filter(Boolean).length;if(old){body.append(el('h3','','Desaments clàssics · '+old));p.legacySlots.forEach((slot,i)=>{if(!slot)return;const row=el('div','row');const raw=slot as {kind?:string;date?:string};row.append(el('span','','Espai '+(i+1)+' · '+(raw.kind??'Partida')+' · '+(raw.date??'')),button('Recuperar partida antiga',()=>{msg=recoverClassicSlot(p,i)?'Partida reconstruïda i desada.':'No es pot recuperar sense risc: format, regles o espai incompatible. L’original es conserva.';changed();render()}));body.append(row)})}
  }render()
 }
 export function renderStatistics(parent:HTMLElement,p:Profile){
