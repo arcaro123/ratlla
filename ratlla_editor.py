@@ -27,6 +27,10 @@ MODE_ANALYSIS=(98,442,504,44)
 MODE_CANCEL=(98,542,504,42)
 MODE_DIFF=(98,496,504,38)
 HINT=(464,590,212,40)
+EX_BASIC=(98,300,504,48)
+EX_ADVANCED=(98,360,504,48)
+EX_DEFEND=(98,420,504,48)
+EX_CANCEL=(98,510,504,42)
 GOAL_KEYS=("win","capture","defend","win2","capture2")
 GOALS={"win":"Guanya amb una jugada","capture":"Captura almenys una peça","defend":"Evita una victòria rival immediata","win2":"Guanya en un màxim de 2 torns","capture2":"Captura en un màxim de 2 torns"}
 LABELS={"chess":["P","C","A","T","D","R"],"shogi":["P","L","C","S","O","A","T","R","+P","+L","+C","+S","+A","+T"],"stratego":[st.NAMES[i] for i in range(12)]}
@@ -57,7 +61,7 @@ def open_editor(app,k=None):
     k=k or getattr(app,"_ac_kind","chess")
     if k not in pos.KINDS:k="chess"
     app._ed_draft=pos.fresh(k);app._ed_undo=[];app._ed_redo=[];app._ed_color=1;app._ed_piece=1;app._ed_msg="";app._ed_aux=0
-    app._ed_origin=None;app._ed_solution=[];app._ed_options=False;app._ed_bot_mode=False;app._ed_level="medium";app._ed_hint=0;app.state="academy_editor"
+    app._ed_origin=None;app._ed_solution=[];app._ed_options=False;app._ed_examples=False;app._ed_bot_mode=False;app._ed_level="medium";app._ed_hint=0;app.state="academy_editor"
 def change(app,d):
     if d==app._ed_draft:return
     app._ed_undo.append(copy.deepcopy(app._ed_draft));del app._ed_undo[:-60];app._ed_redo=[];app._ed_draft=d;app._ed_msg=""
@@ -144,6 +148,10 @@ def own_challenge(app):
                 app._ed_goal=goal;app._ed_solution=sol;app._ed_source="Posició personalitzada";start_practice(app,True);return
         raise ValueError("No s’ha trobat cap objectiu tàctic verificable.")
     except ValueError as e:app._ed_options=False;app._ed_msg=str(e)
+def coach_access():
+    raw=ac.A["SAVE"].get("academy")
+    return isinstance(raw,dict) and raw.get("coach") is True
+
 def practice_progress():
     """Read academy access without initializing or persisting the normal save."""
     save=ac.A["SAVE"]
@@ -158,7 +166,7 @@ def analyse(app):
         if not ranked:raise ValueError("No hi ha jugades disponibles.")
         app._ed_options=False;app._ed_msg="Suggeriment: "+ac.notation(k,ranked[0][0])+" · "+ac.reason(k,g,*ranked[0])
     except ValueError as e:app._ed_options=False;app._ed_msg=str(e)
-def example(app,archive=False):
+def example(app,archive=False,requested=None):
     try:
         k=app._ed_draft["kind"]
         if archive:
@@ -168,11 +176,12 @@ def example(app,archive=False):
         else:
             index=getattr(app,"_ed_example_index",0)
             goals=("win","defend","win2") if k=="c4" else ("capture","capture2") if k=="go" else ("win","win2")
-            d,goal,solutions=pos.example(k,goals[index%len(goals)])
+            d,goal,solutions=pos.example(k,requested or goals[index%len(goals)])
             app._ed_example_index=index+1
         app._ed_draft=d;app._ed_goal=goal;app._ed_solution=solutions;app._ed_source="Partida de l’historial" if archive else "Repte verificat"
         start_practice(app,True)
     except (ValueError,TypeError,KeyError,AttributeError,IndexError) as e:app._ed_msg=str(e)
+    finally:app._ed_examples=False
 def submit(app,m,bot=False):
     g=app._ac_board;k=app._ac_kind
     if getattr(app,"_ed_bot_mode",False) and not bot and g.turn!=app._ed_human:return
@@ -264,9 +273,16 @@ def draw(app):
             button(p,MODE_LOCAL,"Partida local",mouse,True,True)
             button(p,MODE_BOT,"Juga contra la IA",mouse)
             button(p,MODE_GOAL,"Converteix-la en repte",mouse)
-            button(p,MODE_ANALYSIS,"Analitza amb l’entrenador",mouse,k!="stratego" and practice_progress()["coach"])
+            button(p,MODE_ANALYSIS,"Analitza amb l’entrenador",mouse,k!="stratego" and coach_access())
             button(p,MODE_DIFF,"Dificultat IA: "+ac.DIFF_LABELS[app._ed_level],mouse)
             button(p,MODE_CANCEL,"Cancel·la",mouse)
+        if getattr(app,"_ed_examples",False):
+            shade(ac.A["pygame"],p);section(p,(78,204,544,378),"TRIA EL REPTE")
+            p.text("Objectius verificats pel motor · sense punts",100,254,17,MUTED,maxw=500)
+            button(p,EX_BASIC,"Bàsic · Una jugada",mouse,True,True)
+            button(p,EX_ADVANCED,"Avançat · Dues jugades",mouse)
+            if k=="c4":button(p,EX_DEFEND,"Defensa · Bloqueja el rival",mouse)
+            button(p,EX_CANCEL,"Cancel·la",mouse)
         return
     g=app._ac_board;k=app._ac_kind;challenge=app.state=="academy_verified"
     screen(p,"Repte estratègic" if challenge else "Partida personalitzada",TITLES[k]+" · Sense puntuació","ACADÈMIA")
@@ -309,10 +325,17 @@ def process(app,events):
     for e in events:
         if e.type==pg.QUIT:app.running=False;return
         if e.type==pg.KEYDOWN and e.key==pg.K_ESCAPE:
+            if getattr(app,"_ed_examples",False):app._ed_examples=False;return
             if getattr(app,"_ed_options",False):app._ed_options=False;return
             app.state="academy" if app.state=="academy_editor" else "academy_editor";return
         if e.type!=pg.MOUSEBUTTONDOWN or e.button not in (1,3):continue
         p=e.pos;d=app._ed_draft;k=d["kind"]
+        if app.state=="academy_editor" and getattr(app,"_ed_examples",False):
+            if contains(EX_CANCEL,p):app._ed_examples=False
+            elif contains(EX_BASIC,p):example(app,requested="capture" if k in ("go","shogi") else "win")
+            elif contains(EX_ADVANCED,p):example(app,requested="capture2" if k=="go" else "win2")
+            elif k=="c4" and contains(EX_DEFEND,p):example(app,requested="defend")
+            return
         if app.state=="academy_editor" and app._ed_options:
             if contains(MODE_CANCEL,p):app._ed_options=False
             elif contains(MODE_LOCAL,p):start_practice(app)
@@ -347,7 +370,7 @@ def process(app,events):
             if contains(LOAD,p):load_position(app);return
             if contains(EXPORT,p):export_position(app);return
             if contains(IMPORT,p):import_position(app);return
-            if contains(EXAMPLE,p):example(app);return
+            if contains(EXAMPLE,p):app._ed_examples=True;return
             if contains(ARCHIVE,p) and k!="stratego":example(app,True);return
             if contains(PLAY,p):
                 try:pos.build(d);app._ed_options=True;app._ed_msg=""
