@@ -213,3 +213,37 @@ def archive_challenge(record):
                 except ValueError:pass
         rp.apply_record(k,g,m)
     raise ValueError("No s’ha trobat cap objectiu verificable a la partida.")
+
+
+def missed_challenge(record,deadline=None):
+    """Find a missed, provable immediate objective on the recorded player's turn.
+    A missed capture is an opportunity, not necessarily a strategic mistake.
+    Reject positions whose portable representation changes the legal solutions.
+    """
+    import time
+    import ratlla_replay as rp
+    import ratlla_training as tr
+    k=record["kind"];side=record.get("side")
+    require(k in ac.GAMES and side is not None,"Cal una partida amb color del jugador conegut.")
+    deadline=time.monotonic()+.45 if deadline is None else deadline
+    g=rp.load_initial(record)
+    for i,raw in enumerate(record["moves"][:60]):
+        if time.monotonic()>=deadline:break
+        m=rp.decode_move(raw)
+        if g.winner or g.draw:break
+        if g.turn==side and m is not None:
+            goals=["capture"] if k=="go" else ["win"]
+            if k in ("c4","morris") and tr.threat(k,tr.flip(k,g))>=6:goals.append("defend")
+            if k in ("chess","shogi"):goals.append("capture")
+            for goal in goals:
+                if time.monotonic()>=deadline:break
+                if qualifies(k,g,m,goal):continue
+                try:
+                    d=from_game(k,g);h=build(d)
+                    if set(moves(k,g))!=set(moves(k,h)):continue
+                    s=solutions(k,h,goal)
+                    if s and set(s)==set(solutions(k,g,goal)) and m not in s:
+                        return d,goal,s,i+1
+                except (ValueError,TypeError,KeyError,IndexError):continue
+        rp.apply_record(k,g,raw)
+    raise ValueError("No s’ha trobat cap oportunitat verificable en aquesta partida.")
