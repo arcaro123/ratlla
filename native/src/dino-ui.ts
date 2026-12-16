@@ -4,7 +4,7 @@ let game=new DinoRun(),skin=0,best=0,credited=false,cleanup:(()=>void)|null=null
 try{best=Math.max(0,Number(localStorage.getItem('ratlla_native_dino_best'))||0)}catch{}
 export function stopDino(){cleanup?.();cleanup=null;if(game.started&&!game.finished&&!game.paused)game.pause()}
 const palettes=[['#eec78a','#f7e5bc','#ab7950','#6b7548'],['#c98574','#ffca95','#9d5b53','#785041'],['#243454','#788dab','#455575','#414153'],['#69ac8f','#dce9bc','#517e63','#38523d'],['#8bb7d8','#f2f9f8','#81a5be','#4c7487'],['#604259','#ef9a69','#744c57','#453039'],['#e2af6f','#f3d9a1','#b48955','#80654d'],['#91b49b','#d8e6bf','#6f9171','#526744']];
-export function renderDino(parent:HTMLElement,back:()=>void,onFinish:(points:number)=>void){
+export function renderDino(parent:HTMLElement,back:()=>void,onFinish:(points:number,run:DinoRun)=>void){
  stopDino();const panel=el('section','panel'),modes=el('div','row'),skins=el('div','row'),hud=el('p','muted'),message=el('p','notice'),canvas=el('canvas','dino-canvas'),controls=el('div','row');
  canvas.width=W;canvas.height=600;canvas.setAttribute('aria-label','Dino Run, cursa de plataformes');canvas.tabIndex=0;
  const ctx=canvas.getContext('2d');if(!ctx){panel.append(el('p','notice','Canvas no disponible.'));parent.append(panel);return}
@@ -32,7 +32,7 @@ export function renderDino(parent:HTMLElement,back:()=>void,onFinish:(points:num
   if(game.shield){c.strokeStyle='#7edce9';c.lineWidth=3;c.beginPath();c.ellipse(X+26,pr.y+h/2,36,h/2+9,0,0,Math.PI*2);c.stroke()}
   if(game.paused||game.finished||!game.started){rect(0,0,W,600,'#10252b66');c.fillStyle='#fff2d6';c.textAlign='center';c.font='bold 30px Georgia';c.fillText(game.finished?(game.complete?'Objectiu completat':'Cursa finalitzada'):game.paused?'Pausa':'DINO RUN',W/2,250);c.font='18px system-ui';c.fillText(game.finished?'Puntuació: '+game.score:game.paused?'Prem reprendre':'Prem Espai o Salta',W/2,285);c.textAlign='left'}
  }
- function updateHUD(){hud.textContent=game.biome+' · '+game.seconds.toFixed(1)+' s · '+game.score+' punts · '+game.coins+' monedes · Rècord: '+best;message.textContent=game.notice+' · Missions '+game.tasks.length+'/3'+(game.shield?' · Escut':'')+(game.magnet?' · Imant':'')+(game.double?' · x2':'');pause.textContent=game.paused?'Reprendre':'Pausa';if(game.finished&&!credited){credited=true;best=Math.max(best,game.score);try{localStorage.setItem('ratlla_native_dino_best',String(best))}catch{}onFinish(game.reward);refreshSkins()}}
+ function updateHUD(){hud.textContent=game.biome+' · '+game.seconds.toFixed(1)+' s · '+game.score+' punts · '+game.coins+' monedes · Rècord: '+best;message.textContent=game.notice+' · Missions '+game.tasks.length+'/3'+(game.shield?' · Escut':'')+(game.magnet?' · Imant':'')+(game.double?' · x2':'');pause.textContent=game.paused?'Reprendre':'Pausa';if(game.finished&&!credited){credited=true;best=Math.max(best,game.score);try{localStorage.setItem('ratlla_native_dino_best',String(best))}catch{}onFinish(game.reward,game);refreshSkins()}}
  function frame(now:number){const dt=(now-last)/1000;last=now;if(!document.hidden)game.update(dt);draw();if(now-lastHUD>100||game.finished&&!credited){lastHUD=now;updateHUD()}animation=requestAnimationFrame(frame)}
  const jump=button('Salta',()=>{game.jump();canvas.focus()},'primary'),duck=button('Ajup-te',()=>game.crouch(true)),pause=button('Pausa',()=>{game.pause();updateHUD()}),restart=button('Reiniciar',()=>reset(game.mode));
  controls.append(jump,duck,pause,restart,button('Biblioteca',back));
