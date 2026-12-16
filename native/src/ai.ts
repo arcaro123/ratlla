@@ -1,8 +1,10 @@
+import {quoridorChoose} from './quoridor.js';
 import {searchPosition} from './search.js';
 import {strategoChoose} from './stratego.js';
 import {legalMoves,move,tournamentBot} from './rules.js';
 import type {Position,Move,Difficulty} from './types.js';
 export function choose(p:Position,difficulty:Difficulty,random=Math.random):Move|undefined{
+  if(p.kind==='quoridor')return quoridorChoose(p,difficulty,random);
   const legal=legalMoves(p);if(!legal.length)return undefined;
   const sample=<T>(a:T[]):T=>a[Math.min(a.length-1,Math.floor(random()*a.length))];
   if(difficulty==='easy'&&random()<.45)return sample(legal);
