@@ -11,13 +11,14 @@ const levels:Record<Difficulty,string>={easy:'Fàcil',medium:'Normal',hard:'Dif�
 let screen='Biblioteca',kind:BoardKind='c4',difficulty:Difficulty='medium',mode:GameRecord['mode']='local';
 let game:Game|null=null,source:number|null=null,hint:Move|undefined,notice='',busy=false,request=0,recorded=false;
 let replay:GameRecord|null=null,replayStep=0;
+let formation:Game|null=null,formationSource:number|null=null;
 let worker:Worker|null=null;
 let saveWarning=false;
 function persist(){saveWarning=!save(profile)}
 function cancel(){request++;worker?.terminate();worker=null;busy=false}
 function navigate(page:string){cancel();screen=page;notice='';render()}
 function start(k:BoardKind,m:GameRecord['mode'],d:Difficulty){
- cancel();kind=k;mode=m;difficulty=d;game=new Game(k,m,d);source=null;hint=undefined;notice='';recorded=false;screen='Partida';render();
+ cancel();kind=k;mode=k==='stratego'?'bot':m;difficulty=d;game=new Game(k,mode,d);source=null;hint=undefined;notice='';recorded=false;screen='Partida';render();
 }
 function status(g:Game){
  if(g.position.draw)return 'Taules';
@@ -72,15 +73,32 @@ function heading(parent:HTMLElement,title:string,subtitle:string){const h=el('he
 function library(parent:HTMLElement){
  heading(parent,'Biblioteca','Jocs de taula i estratègia');
  const cards=el('div','grid');
- const glyph:Record<BoardKind,string>={morris:'● ─ ●',c4:'● ● ● ●',chess:'♞',go:'◉',shogi:'王'};
- for(const k of KINDS){const c=button('',()=>{kind=k;navigate('Preparació')},'game-card');const visual=el('div','game-symbol',glyph[k]);const label=el('div','card-label');label.append(el('strong','',LABELS[k]),el('small','','Jugar o practicar'));c.append(visual,label);cards.append(c)}parent.append(cards);
+ const glyph:Record<BoardKind,string>={morris:'● ─ ●',c4:'● ● ● ●',chess:'♞',go:'◉',shogi:'王',stratego:'⚑'};
+ for(const k of KINDS){const c=button('',()=>{kind=k;if(k==='stratego')mode='bot';navigate('Preparació')},'game-card');const visual=el('div','game-symbol',glyph[k]);const label=el('div','card-label');label.append(el('strong','',LABELS[k]),el('small','','Jugar o practicar'));c.append(visual,label);cards.append(c)}parent.append(cards);
  const panel=el('section','panel');panel.append(el('h2','','Altres jocs i serveis'),el('p','muted','Les funcions encara no migrades es mantenen disponibles a la versió clàssica.'));
  const legacy=el('a','link','Obrir RATLLA clàssic');legacy.href='../';panel.append(legacy);parent.append(panel)
 }
 function setup(parent:HTMLElement){
  heading(parent,LABELS[kind],'Configura la partida');const panel=el('section','panel');
- panel.append(el('h2','','Modalitat'));const row=el('div','row');for(const [m,name] of [['local','Dos jugadors'],['bot','Contra la IA'],['practice','Pràctica lliure']] as const)row.append(button(name,()=>{mode=m;render()},mode===m?'active':''));panel.append(row);
- panel.append(el('h2','','Dificultat'));const l=el('div','row');for(const d of Object.keys(levels) as Difficulty[])l.append(button(levels[d],()=>{difficulty=d;render()},difficulty===d?'active':''));panel.append(l,button('Començar partida',()=>start(kind,mode,difficulty),'primary'));parent.append(panel)
+ panel.append(el('h2','','Modalitat'));const row=el('div','row');for(const [m,name] of [['local','Dos jugadors'],['bot','Contra la IA'],['practice','Pràctica lliure']] as const)row.append(button(name,()=>{mode=m;render()},mode===m?'active':'',kind==='stratego'&&m!=='bot'));panel.append(row);
+ panel.append(el('h2','','Dificultat'));const l=el('div','row');for(const d of Object.keys(levels) as Difficulty[])l.append(button(levels[d],()=>{difficulty=d;render()},difficulty===d?'active':''));panel.append(l,button('Començar partida',()=>{if(kind==='stratego'){formation=new Game(kind,'bot',difficulty);formationSource=null;navigate('Formació')}else start(kind,mode,difficulty)},'primary'));parent.append(panel)
+}
+function setupFormation(parent:HTMLElement){
+ if(!formation){setup(parent);return}
+ const g=formation;heading(parent,'Prepara la formació','Intercanvia dues fitxes pròpies o genera una formació nova.');
+ const p=el('section','panel');
+ p.append(board(g.position,{source:formationSource,legal:[],locked:false,formation:true,onCell:i=>{
+  if(g.position.b[i]<=0)return;
+  if(formationSource===null){formationSource=i;render();return}
+  [g.position.b[i],g.position.b[formationSource]]=[g.position.b[formationSource],g.position.b[i]];
+  formationSource=null;render()
+ }}));
+ const row=el('div','row');
+ row.append(button('Formació nova',()=>{formation=new Game('stratego','bot',difficulty);formationSource=null;render()}),button('Començar',()=>{
+  const p=structuredClone(g.position);p.history={[JSON.stringify([p.side,p.b])]:1};
+  cancel();game=new Game('stratego','bot',difficulty,p);source=null;hint=undefined;notice='';recorded=false;formation=null;navigate('Partida')
+ },'primary'),button('Enrere',()=>navigate('Preparació')));
+ p.append(row);parent.append(p)
 }
 function match(parent:HTMLElement){
  if(!game){library(parent);return}
@@ -94,7 +112,7 @@ function match(parent:HTMLElement){
  tools.append(button('Demanar pista',()=>requestAI(true),'',locked));
  if(g.record.mode==='bot'&&g.position.side===1&&!busy&&!g.record.finished)tools.append(button('Reintentar IA',()=>requestAI()));
  if(!recorded)tools.append(button('Desfer jugada',()=>{cancel();if(!g.undo())return;if(g.record.mode==='bot'&&g.position.side===1)g.undo();source=null;hint=undefined;notice='';if(g.record.mode!=='practice'){profile.saved=structuredClone(g.record);persist()}render();maybeBot()},'',!g.record.moves.length));
- tools.append(button('Reiniciar',()=>start(g.record.kind,g.record.mode,g.record.difficulty)),button('Tornar a la biblioteca',()=>navigate('Biblioteca')));
+ tools.append(button('Reiniciar',()=>{if(g.record.kind==='stratego'){formation=new Game('stratego','bot',g.record.difficulty);formationSource=null;navigate('Formació')}else start(g.record.kind,g.record.mode,g.record.difficulty)}),button('Tornar a la biblioteca',()=>navigate('Biblioteca')));
  layout.append(surface,tools);parent.append(layout);
 }
 function history(parent:HTMLElement){
@@ -126,7 +144,7 @@ function render(){
  if(game&&screen!=='Partida')nav.append(button('Partida actual',()=>{navigate('Partida');maybeBot()}));
  if(!game&&profile.saved)nav.append(button('Reprendre partida',()=>{try{cancel();game=Game.restore(profile.saved!);kind=game.record.kind;mode=game.record.mode;difficulty=game.record.difficulty;recorded=game.record.finished;source=null;hint=undefined;navigate('Partida');maybeBot()}catch{notice='No s’ha pogut recuperar la partida.';render()}}));
  sidebar.append(nav,el('div','footer','Migració · versió de desenvolupament'));
- switch(screen){case 'Preparació':setup(parent);break;case 'Partida':match(parent);break;case 'Historial':history(parent);break;case 'Repetició':playback(parent);break;case 'Estadístiques':statistics(parent);break;case 'Configuració':settings(parent);break;default:library(parent)}
+ switch(screen){case 'Preparació':setup(parent);break;case 'Formació':setupFormation(parent);break;case 'Partida':match(parent);break;case 'Historial':history(parent);break;case 'Repetició':playback(parent);break;case 'Estadístiques':statistics(parent);break;case 'Configuració':settings(parent);break;default:library(parent)}
  if(saveWarning)parent.prepend(el('p','notice','El navegador no ha pogut desar els canvis.'));
  layout.append(sidebar,parent);root.append(layout)
 }
