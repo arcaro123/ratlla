@@ -116,13 +116,26 @@ function chooseCell(i:number){
 function heading(parent:HTMLElement,title:string,subtitle:string){const h=el('header','header');h.append(el('div','eyebrow','RATLLA · Versió web nativa'),el('h1','',title),el('p','muted',subtitle));parent.append(h)}
 function library(parent:HTMLElement){
  heading(parent,'Biblioteca','Jocs de taula i estratègia');
- const cards=el('div','grid');
+ function card(title:string,subtitle:string,cover:string,action:(()=>void)|string,glyph:string,aria?:string){
+  const c=typeof action==='string'?el('a','game-card'):button('',action,'game-card');
+  if(c instanceof HTMLAnchorElement&&typeof action==='string')c.href=action;
+  if(aria)c.setAttribute('aria-label',aria);
+  const visual=el('div','game-symbol'),im=el('img','game-cover');
+  im.src=asset('home/'+cover);im.alt='';im.loading='lazy';im.decoding='async';
+  im.onerror=()=>{visual.replaceChildren(document.createTextNode(glyph))};
+  visual.append(im);const label=el('div','card-label');label.append(el('strong','',title),el('small','',subtitle));c.append(visual,label);return c
+ }
+ const cards=el('div','library-grid board-library');
  const glyph:Record<BoardKind,string>={morris:'● ─ ●',c4:'● ● ● ●',chess:'♞',go:'◉',shogi:'王',stratego:'⚑'};
- for(const k of KINDS){const c=button('',()=>{kind=k;if(k==='stratego')mode='bot';navigate('Preparació')},'game-card');const visual=el('div','game-symbol',k==='stratego'?glyph[k]:'');if(k!=='stratego'){const im=el('img','game-cover');im.src=asset('home/'+k+'_card.jpg');im.alt=LABELS[k];im.loading='lazy';im.onerror=()=>{visual.replaceChildren(document.createTextNode(glyph[k]))};visual.append(im)}const label=el('div','card-label');label.append(el('strong','',LABELS[k]),el('small','','Jugar o practicar'));c.append(visual,label);cards.append(c)}parent.append(cards);
- const arcade=el('section','panel');arcade.append(el('h2','','Arcade'),button('Buscamines · Rescat',()=>navigate('Buscamines'),'primary'),button('Dino Run · Expedició',()=>navigate('Dino Run')));parent.append(arcade);
- const panel=el('section','panel');panel.append(el('h2','','Altres jocs i serveis'),el('p','muted','Les funcions encara no migrades es mantenen disponibles a la versió clàssica.'));
- const links=el('div','row');for(const [title,url] of [['Catan','https://arcaro123.github.io/CORONA-CEGA/catan.html'],['Kronos','https://arcaro123.github.io/CORONA-CEGA/'],['L’Illa Prohibida','https://arcaro123.github.io/ratlla/illa-prohibida/'],['La Selva Prohibida','https://arcaro123.github.io/ratlla/selva-prohibida/']]){const a=el('a','link',title);a.href=url;links.append(a)}panel.append(links);
- const legacy=el('a','link','Obrir RATLLA clàssic');legacy.href='https://arcaro123.github.io/ratlla/classic/';panel.append(legacy);parent.append(panel)
+ for(const k of KINDS)cards.append(card(LABELS[k],'Jugar o practicar',k+'_card.'+(k==='stratego'?'svg':'jpg'),()=>{kind=k;if(k==='stratego')mode='bot';navigate('Preparació')},glyph[k]));
+ parent.append(cards);
+ const arcade=el('section','library-section'),arcadeCards=el('div','library-grid');
+ arcadeCards.append(card('Buscamines','Rescat','mines_card.jpg',()=>navigate('Buscamines'),'◆','Buscamines · Rescat'),card('Dino Run','Expedició','dino_card.jpg',()=>navigate('Dino Run'),'♞','Dino Run · Expedició'));
+ arcade.append(el('h2','','Arcade'),arcadeCards);parent.append(arcade);
+ const other=el('section','library-section'),links=el('div','library-grid');
+ const external=[['Catan','Estratègia i comerç','catan_card.svg','https://arcaro123.github.io/CORONA-CEGA/catan.html','⬡'],['Kronos','Estratègia de tauler','kronos_card.svg','https://arcaro123.github.io/CORONA-CEGA/','♛'],['L’Illa Prohibida','Cooperatiu','illa_card.svg','https://arcaro123.github.io/ratlla/illa-prohibida/','◇'],['La Selva Prohibida','Cooperatiu','selva_card.svg','https://arcaro123.github.io/ratlla/selva-prohibida/','✦'],['RATLLA clàssic','Versió anterior','logo_celestial.png','https://arcaro123.github.io/ratlla/classic/','♛']];
+ for(const [title,subtitle,cover,url,symbol] of external)links.append(card(title,subtitle,cover,url,symbol));
+ other.append(el('h2','','Altres jocs i serveis'),links);parent.append(other)
 }
 function setup(parent:HTMLElement){
  heading(parent,LABELS[kind],'Configura la partida');const panel=el('section','panel');
