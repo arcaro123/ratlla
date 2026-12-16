@@ -25,11 +25,21 @@ let training=false,trainingPending:{before:Position;played:Move}|undefined,lastR
 function resetTraining(){training=false;trainingPending=undefined;lastReview=null}
 let replay:GameRecord|null=null,replayStep=0;
 let formation:Game|null=null,formationSource:number|null=null;
-let worker:Worker|null=null;
+let worker:Worker|null=null,academyWorker:Worker|null=null;
+const lessons=new Map<string,Exercise|null>();let academyBusy=false;
+function cancelAcademy(){academyWorker?.terminate();academyWorker=null;academyBusy=false}
+function openExercise(k:BoardKind,goal:Exercise['goal'],personal=false){
+ if(academyBusy)return;const key=k+':'+goal;if(!personal&&lessons.has(key)){const e=lessons.get(key);if(e)startChallenge(e);else{notice='No hi ha cap repte verificat disponible.';render()}return}
+ academyBusy=true;notice='Analitzant el repte…';render();
+ try{const w=new Worker(new URL('./academy.worker.ts',import.meta.url),{type:'module'});academyWorker=w;
+ const finish=(e:Exercise|null)=>{if(academyWorker!==w)return;cancelAcademy();if(screen!=='Acadèmia'||coachKind!==k)return;if(!personal)lessons.set(key,e);if(e)startChallenge(e);else{notice=personal?'No hi ha cap error verificat en les partides recents.':'No hi ha cap repte verificat disponible.';render()}};
+ w.onmessage=(event:MessageEvent<{exercise?:Exercise|null}>)=>finish(event.data.exercise??null);w.onerror=()=>finish(null);w.postMessage({kind:k,goal,records:personal?profile.records.slice(-12):undefined});
+ }catch{cancelAcademy();notice='No s’ha pogut iniciar l’anàlisi.';render()}
+}
 let saveWarning=false;
 function persist(){saveWarning=!save(profile)}
 function cancel(){request++;worker?.terminate();worker=null;busy=false}
-function navigate(page:string){stopTournament();stopOnline();stopMines();stopDino();cancel();screen=page;notice='';render()}
+function navigate(page:string){cancelAcademy();stopTournament();stopOnline();stopMines();stopDino();cancel();screen=page;notice='';render()}
 function start(k:BoardKind,m:GameRecord['mode'],d:Difficulty){
  cancel();resetTraining();challenge=null;kind=k;mode=k==='stratego'?'bot':m;difficulty=d;game=new Game(k,mode,d);source=null;hint=undefined;notice='';recorded=false;screen='Partida';render();
 }
@@ -175,7 +185,7 @@ function startTraining(k:BoardKind){
 function academy(parent:HTMLElement){
  heading(parent,'Acadèmia i entrenador','Entrena les teves habilitats per separat en cada joc.');
  const p=el('section','panel'),row=el('div','row');
- for(const k of KINDS)row.append(button(LABELS[k],()=>{coachKind=k;notice='';render()},coachKind===k?'active':''));
+ for(const k of KINDS)row.append(button(LABELS[k],()=>{cancelAcademy();coachKind=k;notice='';render()},coachKind===k?'active':''));
  p.append(row,el('h2','',LABELS[coachKind]),el('p','',guides[coachKind]));
  const skill=coach[coachKind]??emptySkill(),weak=focus(skill);
  if(!profile.coachUnlocked)p.append(el('p','muted','Entrenador personal: 5.000 punts · partida adaptativa i revisió de decisions.'),button('Desbloquejar entrenador · 5000 punts',()=>{if(unlockCoach(profile)){persist();render()}},'primary',profile.points<COACH_PRICE));
@@ -185,10 +195,11 @@ function academy(parent:HTMLElement){
  p.append(el('p','status','Nivell adaptatiu '+stage(skill)+' / 5'),el('p','muted','Exercicis: '+skill.moves+' · Encerts sense ajuda: '+skill.best),el('p','muted','Atac: '+skill.attackGood+'/'+skill.attacks+' · Defensa: '+skill.defenseGood+'/'+skill.defenses),el('p','','Prioritat: '+(weak==='balanced'?'Equilibrada':weak==='attack'?'Atac':'Defensa')));
  const actions=el('div','row');
  for(const goal of (coachKind==='go'?['capture','capture2']:['win','defend','win2']) as Exercise['goal'][]){
-  const name=({win:'Atac',defend:'Defensa',win2:'Victòria en dues jugades',capture:'Captura',capture2:'Captura en dues jugades'})[goal],e=lesson(coachKind,goal);
-  actions.append(button(name,()=>{if(e)startChallenge(e)},'',!e))
+  const name=({win:'Atac',defend:'Defensa',win2:'Victòria en dues jugades',capture:'Captura',capture2:'Captura en dues jugades'})[goal];
+  const supported=coachKind==='c4'||coachKind==='morris'||coachKind==='go'||(coachKind==='chess'||coachKind==='shogi')&&goal==='win';
+  actions.append(button(name,()=>openExercise(coachKind,goal),'',academyBusy||!supported||lessons.get(coachKind+':'+goal)===null))
  }
- actions.append(button('Repte de les teves partides',()=>{const goal=weak==='defense'?'defend':'win';const e=missed(profile.records,coachKind,goal)??missed(profile.records,coachKind,goal==='win'?'defend':'win');if(e)startChallenge(e);else{notice='No hi ha cap error verificat en les partides recents.';render()}},'primary',!['morris','c4'].includes(coachKind)));
+ actions.append(button('Repte de les teves partides',()=>{const goal=weak==='defense'?'defend':'win';openExercise(coachKind,goal,true)},'primary',academyBusy||!['morris','c4'].includes(coachKind)));
  p.append(actions);if(['chess','shogi'].includes(coachKind))p.append(el('p','muted','Mat en una jugada disponible. Defensa i reptes personalitzats encara en migració.'));else if(coachKind==='go')p.append(el('p','muted','Captures verificades; reptes personalitzats pendents.'));else if(!['morris','c4'].includes(coachKind))p.append(el('p','muted','Guia disponible. Reptes verificats encara en migració.'));
  if(notice)p.append(el('p','notice',notice));parent.append(p)
 }
