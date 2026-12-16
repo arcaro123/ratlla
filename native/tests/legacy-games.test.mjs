@@ -26,6 +26,6 @@ test('migration fills a free slot, preserves existing data and rejects repeats',
  const {slot}=fixture('c4');const p=normalizeProfile({legacySlots:[slot]});p.slots[0]=new Game('chess').record;
  assert.ok(recoverClassicSlot(p,0));assert.equal(p.slots[0].kind,'chess');assert.equal(p.slots[1].kind,'c4');assert.equal(p.legacySlots[0],null);assert.ok(!recoverClassicSlot(p,0))
 });
-test('unsupported bot side, arcade saves and corrupt history remain untouched',()=>{
- const {slot}=fixture('c4');for(const bad of [{...slot,mode:'bot',human_first:false},{...slot,kind:'dino'},{...slot,game:{'@dict':[]}}])assert.equal(convertClassicSlot(bad,0),null)
+test('second-player saves retain the correct color; unsupported arcade saves remain untouched',()=>{
+ const {slot}=fixture('c4');assert.equal(convertClassicSlot({...slot,mode:'bot',human_first:false},0).humanSide,1);for(const bad of [{...slot,mode:'bot',human_first:null},{...slot,kind:'dino'},{...slot,game:{'@dict':[]}}])assert.equal(convertClassicSlot(bad,0),null)
 });
