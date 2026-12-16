@@ -1,4 +1,4 @@
-import {CATALOG,DEFAULTS,EXTRAS,type CosmeticTab,type Cosmetic} from './catalog.js';
+import {CATALOG,DEFAULTS,EXTRAS,type CosmeticTab,type Cosmetic,type Pack} from './catalog.js';
 import {KINDS,type BoardKind,type Difficulty,type GameRecord,type Position} from './types.js';
 export const LEVELS:Difficulty[]=['easy','medium','hard','impossible'];
 export const POINTS={easy:10,medium:30,hard:100,impossible:300};
@@ -32,7 +32,7 @@ export function reward(p:Economy,r:GameRecord,pos:Position){
  p.points+=earned;refreshAchievements(p);return earned;
 }
 export function requirement(p:Economy,item:Cosmetic){const r=item.requirement;if(!r)return '';if('wins'in r)return totalWins(p)>=r.wins?'':'Cal guanyar '+r.wins+' partides contra bots.';return KINDS.some(k=>LEVELS.slice(LEVELS.indexOf(r.level)).some(d=>(p.results[k+':'+d]?.[0]??0)>0))?'':'Cal guanyar al nivell '+r.level+' o superior.'}
-export function buy(p:Economy,item:Cosmetic){if(!p.owned[item.tab].includes(item.id)){const why=requirement(p,item);if(why)return why;if(p.points<item.price)return 'Punts insuficients.';p.points-=item.price;p.owned[item.tab].push(item.id)}p.equipped[item.tab]=item.id;refreshAchievements(p);return ''}
+export function buy(p:Economy,item:Cosmetic,day=localDay()){if(!p.owned[item.tab].includes(item.id)){const why=requirement(p,item);if(why)return why;const price=itemPrice(p,item,day);if(p.points<price)return 'Punts insuficients.';p.points-=price;p.owned[item.tab].push(item.id)}p.equipped[item.tab]=item.id;refreshAchievements(p);return ''}
 export function buyExtra(p:Economy,id:string){const item=EXTRAS.find(x=>x.id===id);if(!item)return 'Article desconegut.';if(p.points<item.price)return 'Punts insuficients.';if(p.items[item.field]+item.amount>99)return 'Estoc màxim: 99.';p.points-=item.price;p.items[item.field]+=item.amount;return ''}
 export interface Achievement{id:string;name:string;value:number;target:number;secret?:boolean}
 export function achievements(p:Economy):Achievement[]{
@@ -46,3 +46,11 @@ export function achievements(p:Economy):Achievement[]{
  const v=p.arcade;add('dino:first','Primeres petjades',v.runs);add('dino:time','Explorador',v.time,45);add('dino:sprint','Contra el rellotge',v.sprint);add('dino:expedition','Gran expedició',v.expedition);add('dino:coins','Col·leccionista',v.coins,100);add('dino:gold','Llegenda prehistòrica',v.best,3000);add('mines:first','Primer rescat',Object.values(v.mines).reduce((a,b)=>a+b,0));add('mines:hard','Ment precisa',v.mines.mine_hard??0);add('mines:treasure','Caçador de tresors',v.mines.mine_treasure??0);return a;
 }
 export function refreshAchievements(p:Economy){for(const a of achievements(p))if(a.value>=a.target&&!p.achievements.includes(a.id))p.achievements.push(a.id)}
+
+export function localDay(date=new Date()){return [date.getFullYear(),String(date.getMonth()+1).padStart(2,'0'),String(date.getDate()).padStart(2,'0')].join('-')}
+export function dailyDeal(day=localDay()){const pool=CATALOG.filter(c=>c.tab!=='backgrounds'&&c.price>0);let hash=2166136261;for(const c of day){hash=Math.imul(hash^c.charCodeAt(0),16777619)>>>0}return pool[hash%pool.length]}
+export function itemPrice(p:Economy,item:Cosmetic,day=localDay()){if(p.owned[item.tab].includes(item.id))return 0;const deal=dailyDeal(day);return deal?.tab===item.tab&&deal.id===item.id?Math.max(5,Math.round(item.price*.7/5)*5):item.price}
+export function packItems(pack:Pack){return pack.items.map(([tab,id])=>{const c=CATALOG.find(x=>x.tab===tab&&x.id===id);if(!c)throw Error('Article de pack desconegut');return c})}
+export function packPrice(p:Economy,pack:Pack){return Math.round(packItems(pack).filter(c=>!p.owned[c.tab].includes(c.id)).reduce((n,c)=>n+c.price,0)*(1-pack.discount)/5)*5}
+export function packRequirement(p:Economy,pack:Pack){return packItems(pack).filter(c=>!p.owned[c.tab].includes(c.id)).map(c=>requirement(p,c)).find(Boolean)??''}
+export function buyPack(p:Economy,pack:Pack){const why=packRequirement(p,pack);if(why)return why;const price=packPrice(p,pack);if(p.points<price)return 'Punts insuficients.';p.points-=price;for(const c of packItems(pack)){if(!p.owned[c.tab].includes(c.id))p.owned[c.tab].push(c.id);p.equipped[c.tab]=c.id}refreshAchievements(p);return ''}
