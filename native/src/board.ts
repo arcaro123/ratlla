@@ -14,7 +14,7 @@ export function board(p:Position,opts:BoardInput):HTMLElement{
   const c=button(text,()=>opts.onCell(i),'cell',opts.locked);c.setAttribute('aria-label',label);
   if(value)c.classList.add('occupied',p.kind==='chess'||p.kind==='shogi'||p.kind==='stratego'?(value>0?'first':'second'):(value===1?'first':'second'));
   if(i===selected)c.classList.add('selected');
-  if(opts.last!==undefined&&opts.last!==null&&(Array.isArray(opts.last)?opts.last[1]===i:opts.last===i))c.classList.add('last');
+  if(p.kind!=='c4'&&opts.last!==undefined&&opts.last!==null&&(Array.isArray(opts.last)?opts.last[1]===i:opts.last===i))c.classList.add('last');
   if(targets.has(i))c.classList.add('target');
   const hint=opts.hint;
   if(hint!==undefined&&hint!==null&&(Array.isArray(hint)?hint[1]===i:hint===i))c.classList.add('hint');
@@ -33,7 +33,8 @@ export function board(p:Position,opts:BoardInput):HTMLElement{
   return b;
  }
  if(p.kind==='c4'){
-  for(let i=0;i<42;i++){const v=p.b[i],c=cell(opts.editing?i:i%7,v,'',`Columna ${i%7+1}${v?', fitxa '+v:''}`);b.append(c)}return b;
+  const lastColumn=typeof opts.last==='number'?opts.last:-1;const lastIndex=lastColumn>=0?p.b.findIndex((v,i)=>i%7===lastColumn&&v!==0):-1;
+  for(let i=0;i<42;i++){const v=p.b[i],c=cell(opts.editing?i:i%7,v,'',`Columna ${i%7+1}${v?', fitxa '+v:''}`);if(i===lastIndex)c.classList.add('last');b.append(c)}return b;
  }
  if(p.kind==='stratego'){
   const names=['Bandera','Espia','Explorador','Miner','Sergent','Tinent','Capità','Major','Coronel','General','Mariscal','Bomba'];
