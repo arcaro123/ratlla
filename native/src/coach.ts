@@ -15,10 +15,9 @@ export function focus(p:Skill):'attack'|'defense'|'balanced'{
 export function grade(p:Skill,goal:Exercise['goal'],correct:boolean):Skill{
  return {...p,moves:p.moves+1,best:p.best+Number(correct),attacks:p.attacks+Number(goal==='win'),attackGood:p.attackGood+Number(goal==='win'&&correct),defenses:p.defenses+Number(goal==='defend'),defenseGood:p.defenseGood+Number(goal==='defend'&&correct)};
 }
-// This first observer only certifies immediate tactics for the two small alignment games.
-// Other engines must have separate exhaustive proof routines before generating exercises.
+// Immediate wins are certified by applying every legal move; Go and hidden-rank Stratego require separate goals.
 export function winningMoves(p:Position):Move[]{
- if(p.kind!=='c4'&&p.kind!=='morris')return [];
+ if(!['c4','morris','chess','shogi'].includes(p.kind))return [];
  return legalMoves(p).filter(m=>{const h=structuredClone(p);return move(h,m)&&h.winner===p.side});
 }
 export function defenseMoves(p:Position):Move[]{
@@ -33,6 +32,13 @@ export function exercise(p:Position,goal:Exercise['goal'],source:string):Exercis
  return {kind:p.kind,position:structuredClone(p),solutions,goal,title:goal==='win'?'Guanya en una jugada':'Atura la victòria immediata',source};
 }
 export function lesson(kind:BoardKind,goal:Exercise['goal']):Exercise|null{
+ if(kind==='chess'||kind==='shogi'){
+  if(goal!=='win')return null;
+  const p=initial(kind);p.b.fill(0);p.history={};
+  if(kind==='chess'){p.b[7]=-6;p.b[21]=6;p.b[22]=5;p.castle=0;p.ep=-1}
+  else{p.b[4]=-8;p.b[76]=8;p.b[23]=5;p.hands![0][5]=1}
+  return exercise(p,'win','Acadèmia · mat en una jugada');
+ }
  if(kind!=='c4'&&kind!=='morris')return null;
  const g=new Game(kind);
  const ms:Move[]=kind==='c4'?(goal==='win'?[0,6,1,6,2,5]:[6,0,6,1,5,2]):goal==='win'?[[null,0],[null,8],[null,1],[null,9]]:[[null,8],[null,0],[null,16],[null,1]];
