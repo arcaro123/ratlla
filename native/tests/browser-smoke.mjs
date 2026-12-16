@@ -26,7 +26,12 @@ try{
  const nav=name=>page.locator('nav').getByRole('button',{name,exact:true}).click();
  const button=name=>page.locator('main').getByRole('button',{name,exact:true});
  const started=performance.now();await page.goto(url);await page.locator('.game-card').first().waitFor();metrics.libraryReadyMs=Math.round(performance.now()-started);
- assert.equal(await page.locator('.game-card').count(),6);
+ assert.equal(await page.locator('.game-card').count(),13);
+ assert.equal(await page.locator('.board-library .game-card').count(),6);
+ assert.deepEqual(await page.locator('.library-grid').evaluateAll(grids=>grids.map(g=>getComputedStyle(g).gridTemplateColumns.split(' ').length)),[3,3,3]);
+ assert.ok(await page.locator('.game-card').evaluateAll(cards=>cards.every(c=>getComputedStyle(c).borderTopWidth==='1px'&&getComputedStyle(c).borderTopColor==='rgb(0, 0, 0)')));
+ for(const image of await page.locator('.game-cover').all()){await image.scrollIntoViewIfNeeded();await image.evaluate(im=>im.decode())}
+ await page.evaluate(()=>scrollTo(0,0));
  await page.locator('.brand img').evaluate(img=>img.decode());
  await page.locator('.game-cover').first().evaluate(img=>img.decode());await page.screenshot({path:resolve(reportDir,'library-desktop.png'),fullPage:true});
  metrics.initialNavigation=await page.evaluate(()=>{const n=performance.getEntriesByType('navigation')[0];return {domContentLoadedMs:Math.round(n.domContentLoadedEventEnd),loadMs:Math.round(n.loadEventEnd),transferBytes:performance.getEntriesByType('resource').reduce((s,r)=>s+r.transferSize,0)}});
