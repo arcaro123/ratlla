@@ -3,6 +3,7 @@ import {renderMines,stopMines} from './mines-ui.js';
 import {renderDino,stopDino} from './dino-ui.js';
 import {Game} from './engine.js';
 import {renderEditor} from './editor-ui.js';
+import {renderOnline,stopOnline} from './online-ui.js';
 import {board,hand} from './board.js';
 import {el,button} from './dom.js';
 import {load,save} from './storage.js';
@@ -21,7 +22,7 @@ let worker:Worker|null=null;
 let saveWarning=false;
 function persist(){saveWarning=!save(profile)}
 function cancel(){request++;worker?.terminate();worker=null;busy=false}
-function navigate(page:string){stopMines();stopDino();cancel();screen=page;notice='';render()}
+function navigate(page:string){stopOnline();stopMines();stopDino();cancel();screen=page;notice='';render()}
 function start(k:BoardKind,m:GameRecord['mode'],d:Difficulty){
  cancel();challenge=null;kind=k;mode=k==='stratego'?'bot':m;difficulty=d;game=new Game(k,mode,d);source=null;hint=undefined;notice='';recorded=false;screen='Partida';render();
 }
@@ -188,12 +189,13 @@ function settings(parent:HTMLElement){
 }
 function render(){
  root.replaceChildren();const layout=el('div','layout'),sidebar=el('aside','sidebar'),nav=el('nav','nav'),parent=el('main','content');
- sidebar.append(el('div','brand','♛ RATLLA'));for(const page of ['Biblioteca','Acadèmia','Editor','Historial','Estadístiques','Configuració'])nav.append(button(page,()=>navigate(page),screen===page?'active':''));
+ sidebar.append(el('div','brand','♛ RATLLA'));for(const page of ['Biblioteca','Multijugador','Acadèmia','Editor','Historial','Estadístiques','Configuració'])nav.append(button(page,()=>navigate(page),screen===page?'active':''));
  if(game&&screen!=='Partida')nav.append(button('Partida actual',()=>{navigate('Partida');maybeBot()}));
  if(!game&&profile.saved)nav.append(button('Reprendre partida',()=>{try{cancel();challenge=null;game=Game.restore(profile.saved!);kind=game.record.kind;mode=game.record.mode;difficulty=game.record.difficulty;recorded=game.record.finished;source=null;hint=undefined;navigate('Partida');maybeBot()}catch{notice='No s’ha pogut recuperar la partida.';render()}}));
  sidebar.append(nav,el('div','footer','Migració · versió de desenvolupament'));
- switch(screen){case 'Preparació':setup(parent);break;case 'Formació':setupFormation(parent);break;case 'Partida':match(parent);break;case 'Dino Run':heading(parent,'Dino Run','Expedició · arcade');renderDino(parent,()=>navigate('Biblioteca'),points=>{profile.points+=points;persist()});break;case 'Buscamines':heading(parent,'Buscamines','Rescat · sis modalitats');renderMines(parent,()=>navigate('Biblioteca'),points=>{profile.points+=points;persist()});break;case 'Editor':heading(parent,'Editor de taulers','Crea, valida i comparteix posicions de pràctica.');renderEditor(parent,practicePosition,()=>navigate('Acadèmia'));break;case 'Acadèmia':academy(parent);break;case 'Historial':history(parent);break;case 'Repetició':playback(parent);break;case 'Estadístiques':statistics(parent);break;case 'Configuració':settings(parent);break;default:library(parent)}
+ switch(screen){case 'Preparació':setup(parent);break;case 'Formació':setupFormation(parent);break;case 'Partida':match(parent);break;case 'Dino Run':heading(parent,'Dino Run','Expedició · arcade');renderDino(parent,()=>navigate('Biblioteca'),points=>{profile.points+=points;persist()});break;case 'Buscamines':heading(parent,'Buscamines','Rescat · sis modalitats');renderMines(parent,()=>navigate('Biblioteca'),points=>{profile.points+=points;persist()});break;case 'Multijugador':heading(parent,'Multijugador','Sales privades i espectadors');renderOnline(parent,()=>navigate('Biblioteca'));break;case 'Editor':heading(parent,'Editor de taulers','Crea, valida i comparteix posicions de pràctica.');renderEditor(parent,practicePosition,()=>navigate('Acadèmia'));break;case 'Acadèmia':academy(parent);break;case 'Historial':history(parent);break;case 'Repetició':playback(parent);break;case 'Estadístiques':statistics(parent);break;case 'Configuració':settings(parent);break;default:library(parent)}
  if(saveWarning)parent.prepend(el('p','notice','El navegador no ha pogut desar els canvis.'));
  layout.append(sidebar,parent);root.append(layout)
 }
+if(new URLSearchParams(location.search).has('sala'))screen='Multijugador';
 render();
