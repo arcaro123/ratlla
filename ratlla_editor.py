@@ -27,8 +27,8 @@ MODE_ANALYSIS=(98,442,504,44)
 MODE_CANCEL=(98,542,504,42)
 MODE_DIFF=(98,496,504,38)
 HINT=(464,590,212,40)
-GOAL_KEYS=("win","capture","defend","win2")
-GOALS={"win":"Guanya amb una jugada","capture":"Captura almenys una peça","defend":"Evita una victòria rival immediata","win2":"Guanya en un màxim de 2 torns"}
+GOAL_KEYS=("win","capture","defend","win2","capture2")
+GOALS={"win":"Guanya amb una jugada","capture":"Captura almenys una peça","defend":"Evita una victòria rival immediata","win2":"Guanya en un màxim de 2 torns","capture2":"Captura en un màxim de 2 torns"}
 LABELS={"chess":["P","C","A","T","D","R"],"shogi":["P","L","C","S","O","A","T","R","+P","+L","+C","+S","+A","+T"],"stratego":[st.NAMES[i] for i in range(12)]}
 def storage(value=None):
     if ac.A.get("HAS_JS"):
@@ -104,7 +104,7 @@ def start_practice(app,challenge=False):
     app._ac_kind=app._ed_draft["kind"];app._ac_board=g;app._ed_initial=copy.deepcopy(app._ed_draft)
     app._ed_msg="";app._ed_result=None;app._ed_history=[];app._ed_options=False;app._ed_hint=0;app._ed_bot_mode=False;app.state="academy_verified" if challenge else "academy_custom";refresh(app)
     app._ed_step=1
-    if challenge and app._ed_goal=="win2":
+    if challenge and app._ed_goal in pos.MULTI_GOALS:
         if getattr(app,"_ed_proof_position",None)!=app._ed_initial:
             app._ed_proof_position=copy.deepcopy(app._ed_initial);app._ed_first_solutions=list(app._ed_solution)
         app._ed_solution=list(app._ed_first_solutions)
@@ -135,6 +135,7 @@ def own_challenge(app):
             if goal=="capture" and k not in ("go","chess","shogi","stratego"):continue
             if goal=="defend" and k!="c4":continue
             if goal=="win2" and k not in pos.MULTI_KINDS:continue
+            if goal=="capture2" and k!="go":continue
             if goal=="defend":
                 enemy=copy.deepcopy(g);enemy.turn=3-enemy.turn
                 if not pos.solutions(k,enemy,"win"):continue
@@ -166,7 +167,7 @@ def example(app,archive=False):
             d,goal,solutions=pos.archive_challenge(items[-1])
         else:
             index=getattr(app,"_ed_example_index",0)
-            goals=("win","defend","win2") if k=="c4" else ("win","win2") if k in ("morris","chess") else ("win",)
+            goals=("win","defend","win2") if k=="c4" else ("capture","capture2") if k=="go" else ("win","win2")
             d,goal,solutions=pos.example(k,goals[index%len(goals)])
             app._ed_example_index=index+1
         app._ed_draft=d;app._ed_goal=goal;app._ed_solution=solutions;app._ed_source="Partida de l’historial" if archive else "Repte verificat"
@@ -180,16 +181,19 @@ def submit(app,m,bot=False):
         if app._ed_result is not None:return
         good=m in app._ed_solution;app._ed_result=good
         app._ed_msg="Correcte: compleix l’objectiu!" if good else "No compleix l’objectiu. Torna-ho a provar."
+    immediate_capture=app.state=="academy_verified" and app._ed_goal=="capture2" and m in pos.go_captures(g)
     app._ed_history.append(copy.deepcopy(g));del app._ed_history[:-60];pos.play(k,g,m);refresh(app);app._ed_due=time.monotonic()+.35
-    if app.state=="academy_verified" and app._ed_goal=="win2" and good and app._ed_step==1 and not g.winner:
-        try:replies=pos.forced_replies(k,g)
+    if app.state=="academy_verified" and app._ed_goal in pos.MULTI_GOALS and good and app._ed_step==1 and not g.winner and not immediate_capture:
+        try:replies=pos.forced_replies(k,g,goal=app._ed_goal)
         except ValueError:replies=None
         if not replies:
             app._ed_result=False;app._ed_msg="No s’ha pogut verificar la continuació.";return
         reply,wins=min(replies,key=lambda item:(len(item[1]),abs(item[0]-3) if k=="c4" else 0))
-        pos.play(k,g,reply);refresh(app)
+        if k=="go" and reply is None:g.pass_move(g.turn)
+        else:pos.play(k,g,reply)
+        refresh(app)
         app._ed_step=2;app._ed_solution=wins;app._ed_result=None;app._ed_hint=0
-        app._ed_msg="El rival ha respost. Troba ara la victòria!"
+        app._ed_msg="El rival ha respost. Troba ara la captura!" if k=="go" else "El rival ha respost. Troba ara la victòria!"
 def restart(app):
     app._ed_draft=copy.deepcopy(app._ed_initial)
     if getattr(app,"_ed_bot_mode",False):start_bot(app)
@@ -276,11 +280,14 @@ def draw(app):
         p.text(app._ed_source,471,225,14,MUTED,maxw=193)
         p.text("Jugues amb "+side_name(k,app._ed_initial["turn"]),471,242,13,MUTED,maxw=193)
         p.text(str(len(app._ed_solution))+" solucions vàlides",471,269,16,IVORY,maxw=193)
-        if app._ed_goal=="win2":p.text("Pas "+str(app._ed_step)+" / 2",471,351,17,GOLD,maxw=193)
+        if app._ed_goal in pos.MULTI_GOALS:p.text("Pas "+str(app._ed_step)+" / 2",471,351,17,GOLD,maxw=193)
         if app._ed_result is not None:p.text("Correcte" if app._ed_result else "Torna a intentar",471,300,19,ac.GREEN if app._ed_result else ac.RED,maxw=193)
         else:
             if app._ed_hint:p.text("Busca: "+GOALS[app._ed_goal],471,292,15,MUTED,maxw=193)
-            if app._ed_hint>=2 and k!="stratego":ac.mark_point(p,k,app._ed_solution[0] if k in ("go","c4") else app._ed_solution[0][1],GOLD)
+            if app._ed_hint>=2:
+                if k=="stratego":
+                    for row,col in app._ed_solution[0]:p.rect((29+col*42,138+row*42,40,40),None,GOLD,3)
+                else:ac.mark_point(p,k,app._ed_solution[0] if k in ("go","c4") else app._ed_solution[0][1],GOLD)
             button(p,HINT,"Pista "+str(min(2,app._ed_hint+1))+"/2",mouse,app._ed_hint<2)
     else:
         p.text(ac.turn_info(k,g)[0] if k!="stratego" else side_name(k,g.turn),471,175,22,IVORY,maxw=193)
@@ -354,7 +361,7 @@ def process(app,events):
         if contains(PLAY,p):
             if challenge and app._ed_solution and not app._ed_result:
                 restart(app);submit(app,app._ed_solution[0])
-                if app._ed_goal=="win2" and app._ed_result is None:submit(app,app._ed_solution[0])
+                if app._ed_goal in pos.MULTI_GOALS and app._ed_result is None:submit(app,app._ed_solution[0])
                 app._ed_msg="Solució mostrada. No puntua."
             elif not challenge and app._ed_history:
                 app._ac_board=app._ed_history.pop()
