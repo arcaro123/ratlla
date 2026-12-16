@@ -259,7 +259,6 @@ def missed_challenge(record,deadline=None):
         if g.winner or g.draw:break
         if g.turn==side and m is not None:
             goals=["capture"] if k=="go" else ["win"]
-            if k=="c4":goals.append("win2")
             if k in ("c4","morris") and tr.threat(k,tr.flip(k,g))>=6:goals.append("defend")
             if k in ("chess","shogi"):goals.append("capture")
             for goal in goals:
