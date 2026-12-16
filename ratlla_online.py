@@ -3,11 +3,12 @@ import json
 import time
 import ratlla_home as home
 from ratlla_ui import screen, game_card, participant, code_panel
+import ratlla_competitions as competitions
 import ratlla_secondary as secondary
 import ratlla_academy as ac
 import ratlla_stratego as st
 N=None
-STATES=("ratlla_hub","ratlla_lobby","ratlla_online","ratlla_st_setup","ratlla_st_online")
+STATES=("ratlla_hub","ratlla_lobby","ratlla_online","ratlla_st_setup","ratlla_st_online")+competitions.STATES
 HUB_GAMES=tuple((24+(i%2)*330,150+(i//2)*68,322,60) for i in range(6))
 HUB_NAME=(24,375,652,44)
 HUB_JOIN=(24,437,318,47)
@@ -42,6 +43,7 @@ def bridge():
     script="""
 window.ratllaNetReply="";
 window.ratllaAlias=function(value){try{if(value===null)return sessionStorage.getItem("ratlla_alias")||"";sessionStorage.setItem("ratlla_alias",value)}catch(e){}return ""};
+window.ratllaCompetitionStorage=function(value){try{if(value===null)return sessionStorage.getItem("ratlla_competition")||"";if(value==="")sessionStorage.removeItem("ratlla_competition");else sessionStorage.setItem("ratlla_competition",value)}catch(e){}return ""};
 window.ratllaRoomStorage=function(value){try{if(value===null)return sessionStorage.getItem("ratlla_room_v2")||"";if(value==="")sessionStorage.removeItem("ratlla_room_v2");else sessionStorage.setItem("ratlla_room_v2",value)}catch(e){}return ""};
 window.ratllaInvite=function(){const u=new URL(location.href);return JSON.stringify({kind:u.searchParams.get("joc"),code:u.searchParams.get("sala")})};
 window.ratllaCopyInvite=async function(kind,code){const u=new URL(location.href);u.search="";u.hash="";u.searchParams.set("joc",kind);u.searchParams.set("sala",code);try{await navigator.clipboard.writeText(u.href);window.ratllaCopyResult="Enllaç copiat."}catch(e){window.ratllaCopyResult="No s’ha pogut copiar; comparteix el codi."}};
@@ -136,6 +138,7 @@ def open_lobby(app,k,code=""):
     app.state="ratlla_lobby"
     request(app,"health")
 def leave(app):
+    tournament=bool((getattr(app,"_on_state",None) or {}).get("competition") or getattr(app,"_tour_active",False))
     if getattr(app,"_on_token",""):
         try:N["js"].window.ratllaNetRequest(URL+"leave",json.dumps({"code":app._on_code,"token":app._on_token}))
         except Exception:pass
@@ -143,7 +146,9 @@ def leave(app):
     app._on_token="";app._on_pending="";app._on_code_open=False;app._on_confirm=False
     try:N["js"].window.ratllaNetGeneration=int(N["js"].window.ratllaNetGeneration)+1
     except Exception:pass
-    open_hub(app)
+    if tournament:
+        app._tour_active=False;competitions.init(app,resume=False)
+    else:open_hub(app)
 def my_side(k,side):return N["FIRST" if side==0 else "SECOND"][k]
 def prepare(app):
     app._ac_answer=None;app._ac_selected=None;app._ac_pending=[];app._ac_notice=""
@@ -188,6 +193,7 @@ def receive(app,data):
         app._on_applied=0;app._on_invalid=False;app._on_confirm=False;app.state="ratlla_lobby"
     app._on_epoch=epoch
     app._on_state=state;app._on_code=state["code"];app._on_side=state["side"]
+    if state.get("competition"):app._tour_active=True
     if app._on_token:store_room(app)
     if state.get("proposal") or state.get("started"):app._on_choose_game=False
     app._on_retry=0
@@ -214,6 +220,7 @@ def receive(app,data):
     if state.get("draw"):g.draw=True
     if changed:prepare(app)
 def update(app):
+    if app.state in competitions.STATES:return competitions.update(app)
     if app.state=="ratlla_hub":return
     if app._on_pending:
         reply=str(N["js"].window.ratllaNetReply)
@@ -294,6 +301,12 @@ def rematch_available(app):
     return ("rematch" in getattr(app,"_on_features",[]) and not state.get("closed") and (state.get("winner") is not None or state.get("draw")))
 
 def rematch_button(app,p,mouse,rect=REMATCH):
+    state=app._on_state or {}
+    if state.get("competition") and (state.get("winner") is not None or state.get("draw")):
+        ac.btn(p,rect,"Torna al torneig",mouse,not app._on_pending,True);return
+    if not rematch_available(app) and "spectators_v1" in getattr(app,"_on_features",[]) and state.get("joined") and not state.get("closed"):
+        consent=state.get("spectatorConsent",[False,False]);code=state.get("spectatorCode")
+        ac.btn(p,rect,"Espectador: "+code if code else "Retira permís" if consent[app._on_side] else "Permet espectadors",mouse,not app._on_pending);return
     if rematch_available(app):
         votes=app._on_state.get("rematch",[False,False]);ac.btn(p,rect,"Esperant rival" if votes[app._on_side] else "Revenja · canvia color",mouse,not votes[app._on_side] and not app._on_pending,True)
 
@@ -302,10 +315,11 @@ def draw_leave(app,p,mouse):
     pg=N["pygame"];shade=pg.Surface(p.surface.get_size(),pg.SRCALPHA);shade.fill((7,16,19,190));p.surface.blit(shade,(0,0))
     ac.panel(p,(70,275,560,190),home.SIDE,home.GOLD)
     p.text("Vols sortir de la sala?",350,298,25,home.IVORY,"bold",align="center")
-    p.text("El rival perdrà la sala si confirmes.",350,354,18,home.MUTED,align="center")
+    p.text("Abandonar dona la victòria al rival." if (app._on_state or {}).get("competition") and (app._on_state or {}).get("winner") is None and not (app._on_state or {}).get("draw") else "El rival perdrà la sala si confirmes.",350,354,18,home.MUTED,align="center",maxw=530)
     ac.btn(p,CANCEL,"Continua jugant",mouse);ac.btn(p,CONFIRM,"Surt",mouse,True,True)
 
 def draw(app):
+    if app.state in competitions.STATES:return competitions.draw(app)
     N["select_screen"](False);p=ac.painter();mouse=N["mouse_pos"]()
     if app.state=="ratlla_hub":draw_hub(app,p,mouse);return
     k=app._on_kind
@@ -363,7 +377,7 @@ def draw(app):
         draw_leave(app,p,mouse)
         return
     g=app._ac_board
-    screen(p,home.TITLES[k]+" · En línia","Sala "+app._on_code+" · Partida amistosa")
+    screen(p,home.TITLES[k]+" · En línia","Sala "+app._on_code+(" · Torneig privat" if (app._on_state or {}).get("competition") else " · Partida amistosa"))
     ac.board(p,k,g,*ac.ROUND_BOARD)
     ac.panel(p,(458,133,218,429),home.SIDE,home.GOLD)
     human=g.turn==my_side(k,app._on_side)
@@ -387,6 +401,7 @@ def draw(app):
     if k=="go":ac.btn(p,PASS,"Passa",mouse,human and not g.winner and not g.draw and not app._on_pending)
     rematch_button(app,p,mouse);draw_leave(app,p,mouse)
 def process(app,events):
+    if app.state in competitions.STATES:return competitions.process(app,events)
     if app.state=="ratlla_hub":return process_hub(app,events)
     pg=N["pygame"]
     for e in events:
@@ -418,6 +433,11 @@ def process(app,events):
         pos=e.pos
         if getattr(app,"_on_choose_game",False):room_click(app,pos,app._on_state or {});return
         if home.contains(BACK,pos):confirm_leave(app);return
+        state=app._on_state or {}
+        if home.contains(REMATCH,pos) and not app._on_pending and app.state in ("ratlla_online","ratlla_st_online"):
+            if state.get("competition") and (state.get("winner") is not None or state.get("draw")):leave(app);return
+            if not rematch_available(app) and "spectators_v1" in getattr(app,"_on_features",[]) and state.get("joined") and not state.get("closed"):
+                request(app,"spectator_consent",{"allow":not state.get("spectatorConsent",[False,False])[app._on_side]});return
         if rematch_available(app) and home.contains(REMATCH,pos) and not app._on_pending:
             if not app._on_state.get("rematch",[False,False])[app._on_side]:request(app,"rematch")
             return
@@ -428,7 +448,7 @@ def process(app,events):
                     room_click(app,pos,state);return
                 if home.contains(COPY,pos):N["js"].window.ratllaCopyInvite(app._on_kind,app._on_code);return
                 continue
-            if home.contains(RESUME,pos) and not app._on_pending and app._on_health=="ready" and getattr(app,"_on_resume",None) and app._on_resume["kind"]==k:resume_room(app);return
+            if home.contains(RESUME,pos) and not app._on_pending and app._on_health=="ready" and getattr(app,"_on_resume",None) and app._on_resume["kind"]==app._on_kind:resume_room(app);return
             if home.contains(INPUT,pos):open_code(app);return
             if app._on_pending:continue
             if home.contains(CHECK,pos) and app._on_health=="error":
@@ -479,11 +499,9 @@ def draw_hub(app,p,mouse):
     if app._on_name_edit:p.text("Escriu i prem Retorn",660,390,12,home.GOLD,align="right")
     button(p,HUB_JOIN,"Entrar amb codi",mouse,N["HAS_JS"],True)
     button(p,HUB_RESUME,"Recuperar sala",mouse,bool(app._on_resume) and N["HAS_JS"])
-    section(p,(24,505,652,134),"Competicions i invitacions")
-    p.text("Tornejos privats",36,540,17,home.IVORY,"bold")
-    p.text("En desenvolupament",664,543,13,home.MUTED,align="right")
-    p.text("Mode espectador",36,572,17,home.IVORY,"bold")
-    p.text("En desenvolupament",664,575,13,home.MUTED,align="right")
+    section(p,(24,500,652,139),"Competicions i invitacions")
+    button(p,competitions.TOUR,"Tornejos privats",mouse,N["HAS_JS"],True)
+    button(p,competitions.WATCH,"Mode espectador",mouse,N["HAS_JS"])
     p.text("Invitació: obre l'enllaç privat o introdueix el codi.",36,606,15,home.IVORY,maxw=620)
     status(p,"Disponible al navegador" if N["HAS_JS"] else "El multijugador necessita la versió web.",36,653)
     button(p,BACK,"Biblioteca",mouse)
@@ -505,6 +523,8 @@ def process_hub(app,events):
         if home.contains(BACK,pos):app.state="main";return
         if home.contains(HUB_NAME,pos):app._on_name_edit=True;continue
         if not N["HAS_JS"]:continue
+        if home.contains(competitions.TOUR,pos):competitions.init(app);return
+        if home.contains(competitions.WATCH,pos):competitions.init(app,"ratlla_spectator");return
         for k,r in zip(KINDS,HUB_GAMES):
             if home.contains(r,pos):open_lobby(app,k);return
         if home.contains(HUB_JOIN,pos):
