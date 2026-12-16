@@ -3,7 +3,7 @@ import {parseLegacy,mergeLegacy,type LegacySummary} from './legacy.js';
 import {KINDS,type GameRecord} from './types.js';
 import {Game} from './engine.js';
 const KEY='ratlla_native_v1',OLD='jocs_de_taula_save_v1';
-export interface Profile extends Economy {records:GameRecord[];saved:GameRecord|null;sound:boolean;motion:boolean;volume:number;legacyPoints:number|null;legacyImported:boolean;legacySlots:unknown[];legacyLocalGames:number;slots:(GameRecord|null)[];settled:string[]}
+export interface Profile extends Economy {records:GameRecord[];saved:GameRecord|null;sound:boolean;motion:boolean;volume:number;legacyPoints:number|null;coachUnlocked:boolean;legacyImported:boolean;legacySlots:unknown[];legacyLocalGames:number;slots:(GameRecord|null)[];settled:string[]}
 function read(key:string):unknown{try{return JSON.parse(localStorage.getItem(key)??'null')}catch{return null}}
 export function legacyProfile(){return parseLegacy(read(OLD))}
 const id=(r:GameRecord)=>r.id??r.kind+':'+r.date+':'+JSON.stringify(r.initial.b);
@@ -17,7 +17,7 @@ export function validRecord(raw:unknown,finished?:boolean):GameRecord|null{
 export function normalizeProfile(raw:unknown,old:LegacySummary|null=null):Profile{
  const data=raw&&typeof raw==='object'?raw as Partial<Profile>:null;
  const records=(Array.isArray(data?.records)?data.records.slice(-100):[]).map(r=>validRecord(r,true)).filter((r):r is GameRecord=>!!r);
- return {...economy(data),records,saved:validRecord(data?.saved,false),sound:data?.sound!==false,motion:data?.motion!==false,volume:typeof data?.volume==='number'&&Number.isFinite(data.volume)?Math.max(0,Math.min(100,data.volume)):60,legacyPoints:old?.economy.points??null,legacyImported:data?.legacyImported===true,legacySlots:Array.isArray(data?.legacySlots)?data.legacySlots.slice(0,10):[],legacyLocalGames:typeof data?.legacyLocalGames==='number'&&Number.isSafeInteger(data.legacyLocalGames)?Math.max(0,data.legacyLocalGames):0,slots:Array.from({length:10},(_,i)=>validRecord(data?.slots?.[i],false)),settled:[...new Set([...(Array.isArray(data?.settled)?data.settled.filter(x=>typeof x==='string'):[]),...records.map(id)])]}
+ return {...economy(data),records,saved:validRecord(data?.saved,false),sound:data?.sound!==false,motion:data?.motion!==false,volume:typeof data?.volume==='number'&&Number.isFinite(data.volume)?Math.max(0,Math.min(100,data.volume)):60,legacyPoints:old?.economy.points??null,coachUnlocked:data?.coachUnlocked===true,legacyImported:data?.legacyImported===true,legacySlots:Array.isArray(data?.legacySlots)?data.legacySlots.slice(0,10):[],legacyLocalGames:typeof data?.legacyLocalGames==='number'&&Number.isSafeInteger(data.legacyLocalGames)?Math.max(0,data.legacyLocalGames):0,slots:Array.from({length:10},(_,i)=>validRecord(data?.slots?.[i],false)),settled:[...new Set([...(Array.isArray(data?.settled)?data.settled.filter(x=>typeof x==='string'):[]),...records.map(id)])]}
 }
 export function load():Profile{return normalizeProfile(read(KEY),legacyProfile())}
 export function save(p:Profile):boolean{try{localStorage.setItem(KEY,JSON.stringify(p));return true}catch{return false}}
