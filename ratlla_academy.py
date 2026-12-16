@@ -360,8 +360,13 @@ def btn(p,r,label,mouse,enabled=True,accent=False):
     x,y,w,h=r
     p.rect(r,GOLD if accent and enabled else ACTIVE if enabled and contains(r,mouse) else SIDE,GOLD if enabled else LINE)
     p.text(label,x+w//2,y+(h-20)//2,19,SIDE if accent and enabled else IVORY if enabled else DIM,"bold",align="center",maxw=w-12)
+_painter_cache=None
 def painter():
-    return PygamePainter(A["pygame"],A["SCREEN"])
+    global _painter_cache
+    surface=A["SCREEN"];pg=A["pygame"]
+    if _painter_cache is None or _painter_cache.surface is not surface or _painter_cache.pg is not pg:
+        _painter_cache=PygamePainter(pg,surface)
+    return _painter_cache
 def base(p,title,sub):
     p.image("background.jpg",(0,0,700,750));p.rect((0,0,700,106),SIDE)
     p.text("RATLLA  /  ACADÈMIA",24,12,16,GOLD,"bold")
