@@ -47,8 +47,9 @@ try:
     matches=[{"id":0,"a":0,"b":1,"kind":"c4","round":1,"result":None,"attempt":0,"active":False},{"id":1,"a":2,"b":3,"kind":"chess","round":1,"result":None,"attempt":0,"active":False}]
     t=dict(t,status="playing",matches=matches);response(app,{"tournament":t})
     capture(app,"RATLLA_TOUR_BRACKET")
-    click(app,c.ROWS[1]);assert not app._tour_pending
-    click(app,c.ROWS[0]);assert browser.sent[-1][0].endswith("/tournament_match")
+    slots=c.bracket_slots(t);assert len(slots)==3 and slots[-1][3] is None
+    click(app,slots[1][2]);assert not app._tour_pending
+    click(app,slots[0][2]);assert browser.sent[-1][0].endswith("/tournament_match")
     response(app,{"match":{"code":"A1B2C3","kind":"c4","token":"d"*48},"tournament":t})
     assert app.state=="ratlla_lobby" and app._tour_active and browser.sent[-1][0].endswith("/state")
     app._on_pending="";state={"code":"A1B2C3","kind":"c4","side":0,"epoch":0,"revision":0,"closed":False,"joined":True,"lobby":False,"started":True,"online":[True,True],"names":["Alzina","Roure"],"consent":[True,True],"proposal":None,"winner":None,"draw":False,"moves":[],"competition":True,"spectatorConsent":[False,False],"spectatorCode":None,"turn":0}
@@ -58,7 +59,10 @@ try:
     click(app,o.REMATCH);assert app.state=="ratlla_tournament"
     assert browser.sent[-1][0].endswith("/tournament_state")
     app._tour_pending="";o.open_hub(app);click(app,c.WATCH);assert app.state=="ratlla_spectator"
-    app._tour_input="123456ABCDEF";click(app,c.JOIN);assert browser.sent[-1][0].endswith("/spectator_state")
+    click(app,c.INPUT);assert app._tour_edit
+    for ch in "123456ABCDEF":click(app,c.KEYS["0123456789ABCDEF".index(ch)])
+    click(app,c.EDIT_OK);assert app._tour_input=="123456ABCDEF" and not app._tour_edit
+    click(app,c.JOIN);assert browser.sent[-1][0].endswith("/spectator_state")
     watch={"kind":"c4","epoch":0,"revision":4,"moves":[3,2,3,4],"names":["Alzina","Roure"],"turn":0,"winner":None,"draw":False}
     response(app,{"state":watch});assert app._tour_board is not None
     capture(app,"RATLLA_SPECTATOR")
