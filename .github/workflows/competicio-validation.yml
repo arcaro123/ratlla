@@ -67,21 +67,27 @@ jobs:
           RATLLA_READY_SCREENSHOT: ${{ runner.temp }}/ratlla-ready.png
           RATLLA_DESKTOP_SCREENSHOT: ${{ runner.temp }}/ratlla-desktop.png
           RATLLA_MOBILE_SCREENSHOT: ${{ runner.temp }}/ratlla-mobile.png
+          RATLLA_TOUR_SETUP: ${{ runner.temp }}/ratlla-tour-setup.png
+          RATLLA_TOUR_LOBBY: ${{ runner.temp }}/ratlla-tour-lobby.png
+          RATLLA_TOUR_BRACKET: ${{ runner.temp }}/ratlla-tour-bracket.png
+          RATLLA_SPECTATOR: ${{ runner.temp }}/ratlla-spectator.png
         run: |
-          cp tests/test_lobby.py tests/export_online_parity.py "$RUNNER_TEMP/ratlla/"
+          cp tests/test_lobby.py tests/test_competitions.py tests/export_online_parity.py "$RUNNER_TEMP/ratlla/"
           cd "$RUNNER_TEMP/ratlla"
           python test_lobby.py
+          python test_competitions.py
           python export_online_parity.py "$RUNNER_TEMP/ratlla-parity.json"
-          rm test_lobby.py export_online_parity.py
+          rm test_lobby.py test_competitions.py export_online_parity.py
           find . -type d -name __pycache__ -prune -exec rm -rf {} +
       - uses: actions/checkout@v4
         with:
           repository: arcaro123/CORONA-CEGA
-          ref: a2c5ba89f7e1133a8a9b45544fd3e8f879e84cd6
+          ref: bbc4cdbad4b87997de86ef995d030a299875807c
           path: .ratlla-test-server
       - name: Validate HTTP rooms and exact client/server parity
         run: |
           node .ratlla-test-server/server/test_ratlla.js
+          node .ratlla-test-server/server/test_ratlla_competitions.js
           node .ratlla-test-server/server/test_ratlla_parity.js "$RUNNER_TEMP/ratlla-parity.json"
           node .ratlla-test-server/server/test_island.js
           node .ratlla-test-server/server/test_jungle.js
@@ -95,6 +101,10 @@ jobs:
             ${{ runner.temp }}/ratlla-ready.png
             ${{ runner.temp }}/ratlla-desktop.png
             ${{ runner.temp }}/ratlla-mobile.png
+            ${{ runner.temp }}/ratlla-tour-setup.png
+            ${{ runner.temp }}/ratlla-tour-lobby.png
+            ${{ runner.temp }}/ratlla-tour-bracket.png
+            ${{ runner.temp }}/ratlla-spectator.png
           if-no-files-found: error
       - name: Build with Pygbag
         run: |
