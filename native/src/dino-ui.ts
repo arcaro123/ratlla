@@ -1,24 +1,27 @@
 import {DinoRun,DINO_MODES,SKINS,GROUND,X,W,BIOMES,type DinoMode} from './dino.js';
 import {el,button,asset} from './dom.js';
 const images=new Map<string,HTMLImageElement>();
-function image(path:string){let im=images.get(path);if(!im){im=new Image();im.decoding='async';im.src=asset(path);images.set(path,im)}return im.complete&&im.naturalWidth?im:null}
+let invalidate:()=>void=()=>{};
+function image(path:string){let im=images.get(path);if(!im){im=new Image();im.decoding='async';im.onload=()=>invalidate();im.src=asset(path);images.set(path,im)}return im.complete&&im.naturalWidth?im:null}
 function preloadSkin(s:number){for(const pose of ['idle','jump','fall','run'])for(let i=0;i<(pose==='run'?12:1);i++)image('gameplay/v2_runner_'+s+'_'+pose+'_'+i+'.png')}
 let game=new DinoRun(),skin=0,best=0,credited=false,cleanup:(()=>void)|null=null;
 try{best=Math.max(0,Number(localStorage.getItem('ratlla_native_dino_best'))||0)}catch{}
 export function stopDino(){cleanup?.();cleanup=null;if(game.started&&!game.finished&&!game.paused)game.pause()}
 const palettes=[['#eec78a','#f7e5bc','#ab7950','#6b7548'],['#c98574','#ffca95','#9d5b53','#785041'],['#243454','#788dab','#455575','#414153'],['#69ac8f','#dce9bc','#517e63','#38523d'],['#8bb7d8','#f2f9f8','#81a5be','#4c7487'],['#604259','#ef9a69','#744c57','#453039'],['#e2af6f','#f3d9a1','#b48955','#80654d'],['#91b49b','#d8e6bf','#6f9171','#526744']];
 export function renderDino(parent:HTMLElement,back:()=>void,onFinish:(points:number,run:DinoRun)=>void){
- stopDino();preloadSkin(skin);for(const b of BIOMES)image('gameplay/dino_'+b+'.jpg');image('gameplay/dino_ground.jpg');image('gameplay/rock.png');image('gameplay/log.png');const panel=el('section','panel'),modes=el('div','row'),skins=el('div','row'),hud=el('p','muted'),message=el('p','notice'),canvas=el('canvas','dino-canvas'),controls=el('div','row');
+ stopDino();preloadSkin(skin);image('gameplay/dino_'+game.biome+'.jpg');image('gameplay/dino_ground.jpg');image('gameplay/rock.png');image('gameplay/log.png');const panel=el('section','panel'),modes=el('div','row'),skins=el('div','row'),hud=el('p','muted'),message=el('p','notice'),canvas=el('canvas','dino-canvas'),controls=el('div','row');
  canvas.width=W;canvas.height=600;canvas.setAttribute('aria-label','Dino Run, cursa de plataformes');canvas.tabIndex=0;
  const ctx=canvas.getContext('2d');if(!ctx){panel.append(el('p','notice','Canvas no disponible.'));parent.append(panel);return}
- const c=ctx;let animation=0,last=performance.now(),lastHUD=0;
- function reset(mode:DinoMode){game=new DinoRun(mode);credited=false;refreshModes();refreshSkins();draw();updateHUD()}
+ const c=ctx;let animation=0,last=0,lastHUD=0,dirty=true,alive=true;
+ function schedule(){if(alive&&!animation&&!document.hidden)animation=requestAnimationFrame(frame)}
+ function redraw(){dirty=true;schedule()}
+ invalidate=redraw;
+ function reset(mode:DinoMode){game=new DinoRun(mode);credited=false;refreshModes();refreshSkins();redraw();updateHUD()}
  function refreshModes(){modes.replaceChildren();for(const k of Object.keys(DINO_MODES) as DinoMode[])modes.append(button(DINO_MODES[k][0],()=>reset(k),game.mode===k?'active':''))}
- function refreshSkins(){skins.replaceChildren();for(let i=0;i<SKINS.length;i++)skins.append(button(SKINS[i][0]+(best<SKINS[i][1]?' · '+SKINS[i][1]:''),()=>{skin=i;preloadSkin(skin);refreshSkins();draw()},skin===i?'active':'',best<SKINS[i][1]))}
+ function refreshSkins(){skins.replaceChildren();for(let i=0;i<SKINS.length;i++)skins.append(button(SKINS[i][0]+(best<SKINS[i][1]?' · '+SKINS[i][1]:''),()=>{skin=i;preloadSkin(skin);refreshSkins();redraw()},skin===i?'active':'',best<SKINS[i][1]))}
  function rect(x:number,y:number,w:number,h:number,color:string){c.fillStyle=color;c.fillRect(x,y,w,h)}
  function draw(){
-  const [sky,horizon,ridge,ground]=palettes[BIOMES.indexOf(game.biome)];const gradient=c.createLinearGradient(0,0,0,GROUND);gradient.addColorStop(0,sky);gradient.addColorStop(1,horizon);c.fillStyle=gradient;c.fillRect(0,0,W,600);
-  const landscape=image('gameplay/dino_'+game.biome+'.jpg');if(landscape){const x=game.distance*.09%2000;c.drawImage(landscape,-x,0,2000,GROUND);c.drawImage(landscape,2000-x,0,2000,GROUND)}else for(let layer=0;layer<2;layer++){c.fillStyle=layer?ground:ridge;c.beginPath();c.moveTo(0,GROUND);for(let x=0;x<=W;x+=10)c.lineTo(x,390+layer*70+Math.sin((x+game.distance*(layer?.27:.1))/65)*30+Math.sin((x+game.distance*.1)/29)*12);c.lineTo(W,GROUND);c.closePath();c.fill()}
+  const [sky,horizon,ridge,ground]=palettes[BIOMES.indexOf(game.biome)];const landscape=image('gameplay/dino_'+game.biome+'.jpg');if(landscape){const x=game.distance*.09%2000;c.drawImage(landscape,-x,0,2000,GROUND);c.drawImage(landscape,2000-x,0,2000,GROUND)}else{const gradient=c.createLinearGradient(0,0,0,GROUND);gradient.addColorStop(0,sky);gradient.addColorStop(1,horizon);c.fillStyle=gradient;c.fillRect(0,0,W,600);for(let layer=0;layer<2;layer++){c.fillStyle=layer?ground:ridge;c.beginPath();c.moveTo(0,GROUND);for(let x=0;x<=W;x+=10)c.lineTo(x,390+layer*70+Math.sin((x+game.distance*(layer?.27:.1))/65)*30+Math.sin((x+game.distance*.1)/29)*12);c.lineTo(W,GROUND);c.closePath();c.fill()}}
   rect(0,GROUND,W,50,ground);rect(0,GROUND,W,4,'#e1c98b');for(let x=-game.distance%45;x<W;x+=45)rect(x,GROUND+18,18,3,'#0002');
   const groundImage=image('gameplay/dino_ground.jpg');if(groundImage){const x=game.distance%1400;c.drawImage(groundImage,-x,GROUND,1400,50);c.drawImage(groundImage,1400-x,GROUND,1400,50)}
   for(const cave of game.caves){rect(cave.x,0,cave.w,178,'#35352f');rect(cave.x,165,cave.w,13,'#6e5946')}
@@ -40,14 +43,23 @@ export function renderDino(parent:HTMLElement,back:()=>void,onFinish:(points:num
   if(game.paused||game.finished||!game.started){rect(0,0,W,600,'#10252b66');c.fillStyle='#fff2d6';c.textAlign='center';c.font='bold 30px Georgia';c.fillText(game.finished?(game.complete?'Objectiu completat':'Cursa finalitzada'):game.paused?'Pausa':'DINO RUN',W/2,250);c.font='18px system-ui';c.fillText(game.finished?'Puntuació: '+game.score:game.paused?'Prem reprendre':'Prem Espai o Salta',W/2,285);c.textAlign='left'}
  }
  function updateHUD(){hud.textContent=game.biome+' · '+game.seconds.toFixed(1)+' s · '+game.score+' punts · '+game.coins+' monedes · Rècord: '+best;message.textContent=game.notice+' · Missions '+game.tasks.length+'/3'+(game.shield?' · Escut':'')+(game.magnet?' · Imant':'')+(game.double?' · x2':'');pause.textContent=game.paused?'Reprendre':'Pausa';if(game.finished&&!credited){credited=true;best=Math.max(best,game.score);try{localStorage.setItem('ratlla_native_dino_best',String(best))}catch{}onFinish(game.reward,game);refreshSkins()}}
- function frame(now:number){const dt=(now-last)/1000;last=now;if(!document.hidden)game.update(dt);draw();if(now-lastHUD>100||game.finished&&!credited){lastHUD=now;updateHUD()}animation=requestAnimationFrame(frame)}
- const jump=button('Salta',()=>{game.jump();canvas.focus()},'primary'),duck=button('Ajup-te',()=>game.crouch(true)),pause=button('Pausa',()=>{game.pause();updateHUD()}),restart=button('Reiniciar',()=>reset(game.mode));
+ function frame(now:number){
+ animation=0;if(!alive||document.hidden){last=0;return}
+ const running=game.started&&!game.paused&&!game.finished,dt=last?(now-last)/1000:0;last=running?now:0;
+ if(running)game.update(dt);
+ if(running||dirty){dirty=false;draw()}
+ if(now-lastHUD>=100||game.finished&&!credited||!running){lastHUD=now;updateHUD()}
+ if(game.started&&!game.paused&&!game.finished)schedule();else last=0;
+ }
+ const jump=button('Salta',()=>{game.jump();redraw();canvas.focus()},'primary'),duck=button('Ajup-te',()=>{game.crouch(true);redraw()}),pause=button('Pausa',()=>{game.pause();last=0;redraw();updateHUD()}),restart=button('Reiniciar',()=>reset(game.mode));
  controls.append(jump,duck,pause,restart,button('Biblioteca',back));
- function keydown(e:KeyboardEvent){if(e.ctrlKey||e.altKey||e.metaKey||!['Space','ArrowUp','ArrowDown','KeyP'].includes(e.code))return;if(e.target instanceof HTMLButtonElement&&e.code==='Space')return;e.preventDefault();if(e.repeat)return;if(e.code==='Space'||e.code==='ArrowUp')game.jump();else if(e.code==='ArrowDown')game.crouch();else game.pause()}
- function keyup(e:KeyboardEvent){if(e.code==='ArrowDown')game.duck=false}
- function blur(){game.duck=false;if(game.started&&!game.paused&&!game.finished)game.pause()}
+ function keydown(e:KeyboardEvent){if(e.ctrlKey||e.altKey||e.metaKey||!['Space','ArrowUp','ArrowDown','KeyP'].includes(e.code))return;if(e.target instanceof HTMLButtonElement&&e.code==='Space')return;e.preventDefault();if(e.repeat)return;if(e.code==='Space'||e.code==='ArrowUp')game.jump();else if(e.code==='ArrowDown')game.crouch();else game.pause();last=0;redraw()}
+ function keyup(e:KeyboardEvent){if(e.code==='ArrowDown'){game.duck=false;redraw()}}
+ function blur(){game.duck=false;if(game.started&&!game.paused&&!game.finished)game.pause();last=0;redraw()}
+ function visibility(){if(document.hidden){blur();cancelAnimationFrame(animation);animation=0;last=0}else redraw()}
+ document.addEventListener('visibilitychange',visibility);
  window.addEventListener('keydown',keydown);window.addEventListener('keyup',keyup);window.addEventListener('blur',blur);
  canvas.addEventListener('pointerdown',()=>{game.jump();canvas.focus()});
- cleanup=()=>{cancelAnimationFrame(animation);window.removeEventListener('keydown',keydown);window.removeEventListener('keyup',keyup);window.removeEventListener('blur',blur)};
- refreshModes();refreshSkins();panel.append(modes,hud,canvas,message,controls,el('h3','','Aspectes desbloquejables'),skins,el('p','muted','Espai / ↑: saltar · ↓: ajupir-se · P: pausa.'));parent.append(panel);updateHUD();animation=requestAnimationFrame(frame)
+ cleanup=()=>{alive=false;invalidate=()=>{};cancelAnimationFrame(animation);document.removeEventListener('visibilitychange',visibility);window.removeEventListener('keydown',keydown);window.removeEventListener('keyup',keyup);window.removeEventListener('blur',blur)};
+ refreshModes();refreshSkins();panel.append(modes,hud,canvas,message,controls,el('h3','','Aspectes desbloquejables'),skins,el('p','muted','Espai / ↑: saltar · ↓: ajupir-se · P: pausa.'));parent.append(panel);updateHUD();redraw()
 }
