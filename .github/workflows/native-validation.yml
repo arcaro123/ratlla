@@ -17,6 +17,12 @@ jobs:
         working-directory: native
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: arcaro123/CORONA-CEGA
+          ref: 0ca3e087bfb9cf6b84bb6d9151fb9badd2e41a5b
+          path: .test-original-server
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -25,6 +31,8 @@ jobs:
       - run: npm run build
       - run: npx playwright install --with-deps chromium
       - run: npm run test:browser
+        env:
+          RATLLA_TEST_SERVER: ../.test-original-server/server/ratlla.js
       - uses: actions/upload-artifact@v4
         with:
           name: ratlla-native-preview
