@@ -1,5 +1,5 @@
 """Validated portable practice positions. No generic object deserialization or rewards."""
-import base64, json, copy
+import base64, json, copy, time
 from collections import Counter
 import ratlla_academy as ac
 import ratlla_stratego as st
@@ -177,7 +177,38 @@ def c4_forced_replies(g):
         replies.append((reply,wins))
     return replies or None
 
-def qualifies(k,g,m,goal):
+MULTI_KINDS=("c4","morris","chess","shogi")
+def winning_moves(k,g,deadline):
+    if time.monotonic()>deadline:raise ValueError("Anàlisi massa complexa; prova una posició més curta.")
+    if g.winner or g.draw:return []
+    if k=="c4":return c4_winning_moves(g)
+    if k=="morris":
+        b=ac.morris_bot(g);side=1 if g.turn=="W" else 2;out=[]
+        for m in b.moves(side):
+            won=b.apply(side,m);b.undo(side,m)
+            if won:out.append(m)
+        return out
+    side=g.turn;out=[]
+    for m in moves(k,g):
+        if time.monotonic()>deadline:raise ValueError("Anàlisi massa complexa; prova una posició més curta.")
+        h=copy.deepcopy(g);play(k,h,m)
+        if h.winner==side:out.append(m)
+    return out
+
+def forced_replies(k,g,deadline=None):
+    if k=="c4":return c4_forced_replies(g)
+    deadline=time.monotonic()+1.25 if deadline is None else deadline
+    if g.winner or g.draw:return None
+    replies=[]
+    for m in moves(k,g):
+        if time.monotonic()>deadline:raise ValueError("Anàlisi massa complexa; prova una posició més curta.")
+        h=copy.deepcopy(g);play(k,h,m)
+        wins=winning_moves(k,h,deadline)
+        if not wins:return None
+        replies.append((m,wins))
+    return replies or None
+
+def qualifies(k,g,m,goal,deadline=None):
     side=g.turn
     if goal=="capture":
         if k=="go":return ac.A["go_play"](g.board,m,g.cur)[1]>=1
@@ -187,14 +218,15 @@ def qualifies(k,g,m,goal):
         return False
     h=copy.deepcopy(g);play(k,h,m)
     if goal=="win":return h.winner==side
-    if goal=="win2":return k=="c4" and (h.winner==side or c4_forced_replies(h) is not None)
+    if goal=="win2":return k in MULTI_KINDS and (h.winner==side or forced_replies(k,h,deadline) is not None)
     if goal=="defend":
         if h.winner==side or h.draw:return True
         if h.winner:return False
         return not any(qualifies(k,h,x,"win") for x in moves(k,h))
     return False
 def solutions(k,g,goal):
-    return [m for m in moves(k,g) if qualifies(k,g,m,goal)]
+    deadline=time.monotonic()+1.5 if goal=="win2" else None
+    return [m for m in moves(k,g) if qualifies(k,g,m,goal,deadline)]
 def example(k,goal="win"):
     d=fresh(k,True);b=d["board"]
     if k=="c4":
@@ -207,11 +239,15 @@ def example(k,goal="win"):
             for c in (1,2,3):b[c]=1
             for i in (5,6,12):b[i]=2
     elif k=="morris":
-        pts=ac.A["POINTS_CONFIG"];line=ac.fresh(k).rules.lines[0]
-        for p in line[:2]:b[pts.index(p)]=1
-        d["reserves"]=[5,7]
+        if goal=="win2":
+            b[0]=b[4]=1;b[8]=b[12]=2;d["reserves"]=[5,5]
+        else:
+            pts=ac.A["POINTS_CONFIG"];line=ac.fresh(k).rules.lines[0]
+            for p in line[:2]:b[pts.index(p)]=1
+            d["reserves"]=[5,7]
     elif k=="chess":
-        b[21]=6;b[22]=5;b[7]=-6
+        if goal=="win2":b[3]=6;b[4]=5;b[0]=-6
+        else:b[21]=6;b[22]=5;b[7]=-6
     elif k=="go":
         b[40]=2
         for i in (31,39,49):b[i]=1
