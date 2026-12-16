@@ -10,6 +10,7 @@
     "src/types.ts",
     "src/rules.js",
     "src/engine.ts",
-    "src/ai.ts"
+    "src/ai.ts",
+    "src/coach.ts"
   ]
 }
