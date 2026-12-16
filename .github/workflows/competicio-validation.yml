@@ -65,6 +65,8 @@ jobs:
           RATLLA_ROOM_SCREENSHOT: ${{ runner.temp }}/ratlla-room.png
           RATLLA_CHANGE_SCREENSHOT: ${{ runner.temp }}/ratlla-change.png
           RATLLA_READY_SCREENSHOT: ${{ runner.temp }}/ratlla-ready.png
+          RATLLA_DESKTOP_SCREENSHOT: ${{ runner.temp }}/ratlla-desktop.png
+          RATLLA_MOBILE_SCREENSHOT: ${{ runner.temp }}/ratlla-mobile.png
         run: |
           cp tests/test_lobby.py tests/export_online_parity.py "$RUNNER_TEMP/ratlla/"
           cd "$RUNNER_TEMP/ratlla"
@@ -91,6 +93,8 @@ jobs:
             ${{ runner.temp }}/ratlla-room.png
             ${{ runner.temp }}/ratlla-change.png
             ${{ runner.temp }}/ratlla-ready.png
+            ${{ runner.temp }}/ratlla-desktop.png
+            ${{ runner.temp }}/ratlla-mobile.png
           if-no-files-found: error
       - name: Build with Pygbag
         run: |
