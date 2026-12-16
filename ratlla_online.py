@@ -52,7 +52,7 @@ window.ratllaNetGeneration=(window.ratllaNetGeneration||0)+1;
 window.ratllaNetRequest=async function(url,payload){
  const id=++window.ratllaNetGeneration;
  const health=url.endsWith("/health");
- const safeRetry=health||((url.endsWith("/create")||url.endsWith("/join"))&&JSON.parse(payload).lobby===true);
+ const safeRetry=health||((url.endsWith("/create")||url.endsWith("/join"))&&JSON.parse(payload).lobby===true)||url.endsWith("/tournament_create")||url.endsWith("/tournament_join");
  const deadline=Date.now()+100000;
  let result;
  do{
@@ -180,6 +180,8 @@ def receive(app,data):
     if data.get("error"):
         app._on_error=data["error"]
         if data.get("http") in (403,404) and app._on_token:
+            if getattr(app,"_tour_active",False):
+                forget_room();app._on_token="";app._on_pending="";app._tour_active=False;competitions.init(app);return
             forget_room();app._on_token="";app._on_state=None;app._on_resume=None;app.state="ratlla_lobby"
             app._on_error="La sala ja no existeix o la sessió ha caducat. Crea una sala nova."
         return
@@ -193,12 +195,12 @@ def receive(app,data):
         app._on_applied=0;app._on_invalid=False;app._on_confirm=False;app.state="ratlla_lobby"
     app._on_epoch=epoch
     app._on_state=state;app._on_code=state["code"];app._on_side=state["side"]
-    if state.get("competition"):app._tour_active=True
+    app._tour_active=bool(state.get("competition"))
     if app._on_token:store_room(app)
     if state.get("proposal") or state.get("started"):app._on_choose_game=False
     app._on_retry=0
     app._on_error=""
-    if state["closed"]:app._on_error="El rival ha sortit de la sala.";return
+    if state["closed"] and not state.get("competition"):app._on_error="El rival ha sortit de la sala.";return
     if not state["joined"] or state.get("started") is False:return
     k=app._on_kind
     if k=="stratego":st_state(app,state);return
@@ -294,6 +296,7 @@ def room_status(app):
     if getattr(app,"_on_retry",0):return "Connexió interrompuda. Reconnectant..."
     online=state.get("online")
     if online and state.get("joined") and not online[1-app._on_side]:return "Rival desconnectat temporalment. Esperant reconnexió."
+    if state.get("spectatorCode"):return "Codi espectador: "+state["spectatorCode"]+" · Comparteix-lo amb qui vulguis"
     return "Connexió activa" if state else ""
 
 def rematch_available(app):
@@ -306,7 +309,7 @@ def rematch_button(app,p,mouse,rect=REMATCH):
         ac.btn(p,rect,"Torna al torneig",mouse,not app._on_pending,True);return
     if not rematch_available(app) and "spectators_v1" in getattr(app,"_on_features",[]) and state.get("joined") and not state.get("closed"):
         consent=state.get("spectatorConsent",[False,False]);code=state.get("spectatorCode")
-        ac.btn(p,rect,"Espectador: "+code if code else "Retira permís" if consent[app._on_side] else "Permet espectadors",mouse,not app._on_pending);return
+        ac.btn(p,rect,"Retira permís" if consent[app._on_side] else "Permet espectadors",mouse,not app._on_pending);return
     if rematch_available(app):
         votes=app._on_state.get("rematch",[False,False]);ac.btn(p,rect,"Esperant rival" if votes[app._on_side] else "Revenja · canvia color",mouse,not votes[app._on_side] and not app._on_pending,True)
 
