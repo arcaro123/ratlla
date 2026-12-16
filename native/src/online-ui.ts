@@ -5,7 +5,7 @@ import {KINDS,LABELS,sameMove,type BoardKind,type Position,type Move} from './ty
 import {call,NetError,readSession,saveSession,requestId,validCode,validSpectator,replayRoom,publicStratego,strategoWire,formationWire,type Session,type RoomState,type Reply} from './online.js';
 let stop:(()=>void)|null=null;
 export function stopOnline(){stop?.();stop=null}
-export function renderOnline(parent:HTMLElement,back:()=>void){
+export function renderOnline(parent:HTMLElement,back:()=>void,backTournament:()=>void=back){
  stopOnline();const ctl=new AbortController();let alive=true,timer:number|undefined,busy=false;
  let session=readSession(),state:RoomState|null=null,spectator='',error='',health='Comprovant servidor…',source:number|null=null,formation:Position|null=null,formationKey='',lastKey='',retryId='',retryKey='';
  const query=new URLSearchParams(location.search),invited=query.get('joc') as BoardKind;
@@ -64,10 +64,11 @@ export function renderOnline(parent:HTMLElement,back:()=>void){
    body.append(el('h2','','Sales privades'),row,name,button('Crear sala',()=>void enter('create'),'primary',busy),code,button('Entrar amb codi',()=>void enter('join'),'',busy),el('h3','','Espectador'),watch,button('Veure partida',()=>{const v=watch.value.trim().toUpperCase();if(!validSpectator(v)){error='Cal un codi d’espectador de dotze caràcters.';showStatus();return}spectator=v;void send('spectator_state',{spectatorCode:v})},'',busy));return
   }
   const s=state,my=s.side??0,viewing=Boolean(spectator),done=s.winner!==null||s.draw||s.closed;
+  if(s.competition&&!viewing)actions.append(button('Tornar al torneig',()=>{if(done){saveSession(null);session=null}backTournament()},'primary'));
   body.append(el('h2','',LABELS[s.kind]+(viewing?' · Espectador':' · Sala '+s.code)),el('p','muted',(s.names??[]).map((n,i)=>n+(s.online?.[i]?' · connectat':' · desconnectat')).join(' / ')));
   if(viewing)actions.append(button('Deixar de veure',()=>{spectator='';state=null;lastKey='';render()}));
   else{
-   actions.append(button('Sortir de la sala',()=>{if(confirm('Vols tancar la sala per als dos jugadors?'))void send('leave')},'',busy));
+   actions.append(button(s.competition?'Abandonar partida':'Sortir de la sala',()=>{if(confirm(s.competition?'Abandonar implica perdre la partida del torneig. Continuar?':'Vols tancar la sala per als dos jugadors?'))void send('leave').then(()=>{if(s.competition&&!session)backTournament()})},'',busy));
    const invite=new URL(location.href);invite.search='';invite.hash='';invite.searchParams.set('joc',s.kind);invite.searchParams.set('sala',s.code??'');
    const field=el('input');field.value=invite.href;field.readOnly=true;field.setAttribute('aria-label','Enllaç d’invitació');body.append(field,button('Copiar invitació',()=>{void navigator.clipboard.writeText(invite.href).then(()=>{error='Enllaç copiat.';showStatus()}).catch(()=>{field.select();error='Selecciona i copia l’enllaç.';showStatus()})}));
   }
@@ -87,7 +88,7 @@ export function renderOnline(parent:HTMLElement,back:()=>void){
   }
   try{
    const p=s.kind==='stratego'?publicStratego(s):replayRoom(s);
-   const locked=viewing||busy||done||s.turn!==my||s.online?.[1-my]===false;
+   const locked=viewing||busy||done||s.turn!==my||s.online?.[1-my]===false||Boolean(s.clock&&s.clock.phase!=='play');
    const legal=locked?[]:legalMoves(p);
    body.append(el('p','notice',done?(s.draw?'Taules':'Guanya '+(s.names?.[s.winner??0]??'Jugador')):s.turn===my&&!viewing?'El teu torn':'Torn de '+(s.names?.[s.turn]??'Jugador')));
    body.append(board(p,{source,legal,locked,onCell:i=>boardMove(p,i,legal),publicRanks:s.kind==='stratego'}));
