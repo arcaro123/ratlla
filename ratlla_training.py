@@ -357,7 +357,7 @@ def update_training(app):
 
 def wrapped(p,text,x,y,maxw=620,size=18,color=IVORY):
     # Use the painter font metrics so advice does not silently shrink.
-    font=p.pg.font.SysFont("inter,arial,liberationsans,dejavusans",size)
+    font=p.font("sans",size)
     rows=[];line=""
     for word in text.split():
         trial=(line+" "+word).strip()
