@@ -292,7 +292,7 @@ def example(k,goal="win"):
             for i in (31,39,49):b[i]=1
             goal="capture"
     elif k=="shogi":
-        if goal=="win2":b[20]=8;b[2]=5;b[3]=7;b[0]=-8
+        if goal=="win2":b[20]=8;b[3]=5;b[4]=7;b[0]=-8
         else:
             b[76]=8;b[4]=-8;b[40]=7;b[41]=-5;b[31]=-4
             goal="capture"
