@@ -115,7 +115,7 @@ function setupFormation(parent:HTMLElement){
 function match(parent:HTMLElement){
  if(!game){library(parent);return}
  const g=game;heading(parent,LABELS[g.record.kind],status(g));const layout=el('div','match'),surface=el('section','panel'),tools=el('aside','panel');
- const locked=busy||challengeDone||g.record.finished||(g.record.mode==='bot'&&g.position.side===1);
+ const locked=busy||Boolean(challenge&&challengeDone)||g.record.finished||(g.record.mode==='bot'&&g.position.side===1);
  surface.append(board(g.position,{source,legal:g.legal(),onCell:chooseCell,locked,hint}));
  if(g.position.kind==='shogi'&&!locked)surface.append(hand(g.position,source,i=>{source=i;render()}));
  tools.append(el('h2','','Partida'),el('p','muted','Jugades: '+g.record.moves.length),el('p','muted',g.record.mode==='bot'?'IA · '+levels[g.record.difficulty]:g.record.mode==='practice'?'Pràctica sense progrés':'Dos jugadors'));
