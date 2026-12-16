@@ -85,14 +85,14 @@ def edit_hit(k,p):
         if 28<=x<448 and 165<=y<525:return (5-(y-165)//60)*7+(x-28)//60
         return None
     return ac.board_hit(k,p)
-def draw_st(p,g,show=True,selected=None):
+def draw_st(p,g,show=True,selected=None,view_side=1):
     for i in range(100):
         r,c=divmod(i,10);x=28+c*42;y=137+r*42
         p.rect((x,y,42,42),(54,93,105) if (r,c) in st.LAKES else (70,91,70) if (r+c)%2 else (86,105,79),LINE)
         v=g.board.get((r,c))
         if v:
             p.circle((x+21,y+21),17,st.BLUE if v[0]==1 else st.RED,GOLD)
-            p.text(st.SYMBOLS.get(v[1],str(v[1])) if show or v[0]==g.turn or (r,c) in g.revealed else "?",x+21,y+9,18,IVORY,"bold",align="center")
+            p.text(st.SYMBOLS.get(v[1],str(v[1])) if show or v[0]==view_side or (r,c) in g.revealed else "?",x+21,y+9,18,IVORY,"bold",align="center")
         if selected==(r,c):p.rect((x+1,y+1,40,40),None,GOLD,3)
 def refresh(app):
     app._ac_selected=None;app._ac_pending=[];app._ac_answer=None;app._ac_notice=""
@@ -243,7 +243,7 @@ def draw(app):
         return
     g=app._ac_board;k=app._ac_kind;challenge=app.state=="academy_verified"
     screen(p,"Repte estratègic" if challenge else "Partida personalitzada",TITLES[k]+" · Sense puntuació","ACADÈMIA")
-    if k=="stratego":draw_st(p,g,not getattr(app,"_ed_bot_mode",False),app._ed_origin)
+    if k=="stratego":draw_st(p,g,not getattr(app,"_ed_bot_mode",False),app._ed_origin,getattr(app,"_ed_human",1))
     else:
         ac.board(p,k,g,*ac.ROUND_BOARD)
         if app._ac_selected is not None:ac.mark_point(p,k,app._ac_selected,GOLD)
@@ -251,7 +251,8 @@ def draw(app):
     if challenge:
         p.text(GOALS[app._ed_goal],471,175,18,GOLD,"bold",maxw=193)
         p.text(app._ed_source,471,225,14,MUTED,maxw=193)
-        p.text(str(len(app._ed_solution))+" solucions vàlides",471,260,16,IVORY,maxw=193)
+        p.text("Jugues amb "+side_name(k,app._ed_initial["turn"]),471,242,13,MUTED,maxw=193)
+        p.text(str(len(app._ed_solution))+" solucions vàlides",471,269,16,IVORY,maxw=193)
         if app._ed_result is not None:p.text("Correcte" if app._ed_result else "Torna a intentar",471,300,19,ac.GREEN if app._ed_result else ac.RED,maxw=193)
         else:
             if app._ed_hint:p.text("Busca: "+GOALS[app._ed_goal],471,292,15,MUTED,maxw=193)
@@ -267,7 +268,7 @@ def draw(app):
         else:
             for source,r in ac.hand_rows(app):button(p,r,ac.A["SH_NAMES"][-source],mouse,True,source==app._ac_selected)
     status(p,app._ed_msg or app._ac_notice or "Tria una jugada legal.",24,650)
-    button(p,BACK,"Editor",mouse);button(p,RETURN,"Reinicia",mouse)
+    button(p,BACK,"Editor",mouse);button(p,RETURN,"Torna a provar" if challenge else "Reinicia",mouse)
     if challenge:button(p,PLAY,"Resoldre",mouse,app._ed_result is None or not app._ed_result)
     else:
         button(p,PLAY,"Desfés jugada",mouse,bool(app._ed_history))
