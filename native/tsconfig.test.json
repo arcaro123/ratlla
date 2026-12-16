@@ -20,6 +20,8 @@
     "src/economy.ts",
     "src/catalog.ts",
     "src/storage.ts",
-    "src/legacy.ts"
+    "src/legacy.ts",
+    "src/search.ts",
+    "src/training.ts"
   ]
 }
