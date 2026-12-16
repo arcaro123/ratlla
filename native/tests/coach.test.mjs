@@ -24,3 +24,8 @@ test('personal exercise finds a missed immediate victory without changing the sa
 test('defensive solutions are only offered against an actual threat',()=>{
  assert.deepEqual(defenseMoves(new Game('c4').position),[]);
 });
+
+for(const kind of ['chess','shogi'])test(kind+' mate-in-one is verified by the engine',()=>{
+ const e=lesson(kind,'win');assert.ok(e);assert.ok(e.solutions.length);
+ for(const m of e.solutions){const g=new Game(kind,'practice','medium',e.position);assert.ok(g.play(m));assert.equal(g.position.winner,e.position.side)}
+});
