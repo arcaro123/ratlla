@@ -10,7 +10,7 @@ permissions:
 
 concurrency:
   group: ratlla-competicio-validation
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   build:
@@ -58,6 +58,35 @@ jobs:
         with:
           name: ratlla-observador-fase1
           path: ${{ runner.temp }}/ratlla-observador.png
+          if-no-files-found: error
+      - name: Validate lobby and export client engine positions
+        env:
+          RATLLA_HUB_SCREENSHOT: ${{ runner.temp }}/ratlla-hub.png
+          RATLLA_ROOM_SCREENSHOT: ${{ runner.temp }}/ratlla-room.png
+        run: |
+          cp tests/test_lobby.py tests/export_online_parity.py "$RUNNER_TEMP/ratlla/"
+          cd "$RUNNER_TEMP/ratlla"
+          python test_lobby.py
+          python export_online_parity.py "$RUNNER_TEMP/ratlla-parity.json"
+          rm test_lobby.py export_online_parity.py
+          find . -type d -name __pycache__ -prune -exec rm -rf {} +
+      - uses: actions/checkout@v4
+        with:
+          repository: arcaro123/CORONA-CEGA
+          ref: a2c5ba89f7e1133a8a9b45544fd3e8f879e84cd6
+          path: .ratlla-test-server
+      - name: Validate HTTP rooms and exact client/server parity
+        run: |
+          node .ratlla-test-server/server/test_ratlla.js
+          node .ratlla-test-server/server/test_ratlla_parity.js "$RUNNER_TEMP/ratlla-parity.json"
+          node .ratlla-test-server/server/test_island.js
+          node .ratlla-test-server/server/test_jungle.js
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vestíbul-ratlla
+          path: |
+            ${{ runner.temp }}/ratlla-hub.png
+            ${{ runner.temp }}/ratlla-room.png
           if-no-files-found: error
       - name: Build with Pygbag
         run: |
