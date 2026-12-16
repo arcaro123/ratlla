@@ -49,6 +49,7 @@ window.ratllaNetGeneration=(window.ratllaNetGeneration||0)+1;
 window.ratllaNetRequest=async function(url,payload){
  const id=++window.ratllaNetGeneration;
  const health=url.endsWith("/health");
+ const safeRetry=health||((url.endsWith("/create")||url.endsWith("/join"))&&JSON.parse(payload).lobby===true);
  const deadline=Date.now()+100000;
  let result;
  do{
@@ -65,7 +66,7 @@ window.ratllaNetRequest=async function(url,payload){
  if(!res.ok&&!result.error)result={error:"Error del servidor (HTTP "+res.status+")."};
  }catch(e){result={retryable:true,error:e.name==="AbortError"?"El servidor no ha respost. Torna a provar la connexió.":"No hi ha connexió amb Render. Comprova la xarxa o el desplegament."}}
  finally{clearTimeout(timeout)}
- if((!health&&!url.endsWith("/create")&&!url.endsWith("/join"))||!result.retryable||Date.now()>=deadline||id!==window.ratllaNetGeneration)break;
+ if(!safeRetry||!result.retryable||Date.now()>=deadline||id!==window.ratllaNetGeneration)break;
  await new Promise(resolve=>setTimeout(resolve,3000));
  }while(Date.now()<deadline&&id===window.ratllaNetGeneration);
  if(id===window.ratllaNetGeneration)window.ratllaNetReply=JSON.stringify(result).replace(/[^ -~]/g,c=>String.fromCharCode(92)+"u"+c.charCodeAt(0).toString(16).padStart(4,"0"));
@@ -113,7 +114,7 @@ def resume_room(app):
     request(app,"state")
 
 def open_hub(app):
-    app.state="ratlla_hub";app._on_name_edit=False
+    app.state="ratlla_hub";app._on_name_edit=False;app._on_choose_game=False
     if N["HAS_JS"]:
         bridge()
         try:app._on_name=str(N["js"].window.ratllaAlias(None))[:20]
@@ -129,7 +130,7 @@ def open_lobby(app,k,code=""):
         except Exception:app._on_name=""
     app._on_invalid=False;app._on_kind=k;app._on_code="";app._on_token="";app._on_pending="";app._on_side=0
     app._on_input=code.upper() if valid_code(code) else "";app._on_error="";app._on_state=None;app._on_next=0;app._on_applied=0
-    app._on_epoch=None;app._on_features=[];app._on_retry=0;app._on_confirm=False;app._on_request_signature=None;app._on_copy="";app._on_resume=saved_room()
+    app._on_epoch=None;app._on_features=[];app._on_retry=0;app._on_confirm=False;app._on_request_signature=None;app._on_copy="";app._on_resume=saved_room();app._on_choose_game=False
     app._on_code_open=False;app._on_code_draft="";app._on_health="checking"
     app.state="ratlla_lobby"
     request(app,"health")
@@ -187,6 +188,7 @@ def receive(app,data):
     app._on_epoch=epoch
     app._on_state=state;app._on_code=state["code"];app._on_side=state["side"]
     if app._on_token:store_room(app)
+    if state.get("proposal") or state.get("started"):app._on_choose_game=False
     app._on_retry=0
     app._on_error=""
     if state["closed"]:app._on_error="El rival ha sortit de la sala.";return
@@ -510,7 +512,7 @@ def draw_room(app,p,mouse,state):
         section(p,(24+i*330,235,322,138),state["names"][i] if i==0 or state["joined"] else "Plaça lliure")
         status(p,("Connectat" if state["online"][i] else "Desconnectat") if i==0 or state["joined"] else "Esperant rival",36+i*330,274)
         p.text("Preparat" if state["consent"][i] else "Pendent de confirmar",36+i*330,307,18,home.IVORY,maxw=295)
-    enabled=not app._on_pending
+    enabled=not app._on_pending and not state.get("closed")
     button(p,ROOM_COPY,"Copia enllaç d’invitació",mouse,enabled,True)
     button(p,ROOM_READY,"No estic preparat" if state["consent"][app._on_side] else "Estic preparat",mouse,enabled and not state["proposal"])
     button(p,ROOM_START,"Comença la partida",mouse,enabled and app._on_side==0 and state["joined"] and all(state["consent"]) and all(state["online"]) and not state["proposal"],True)
@@ -518,22 +520,33 @@ def draw_room(app,p,mouse,state):
         p.text("Canvi proposat: "+home.TITLES[state["proposal"]],350,554,17,home.GOLD,align="center")
         if app._on_side==1:
             button(p,ROOM_ACCEPT,"Accepta",mouse,enabled,True);button(p,ROOM_REJECT,"Rebutja",mouse,enabled)
-    elif app._on_side==0 and state["joined"]:button(p,ROOM_CHANGE,"Proposa el joc següent",mouse,enabled)
+    elif app._on_side==0 and state["joined"]:button(p,ROOM_CHANGE,"Canvia el joc",mouse,enabled)
     p.text("Regles estàndard · amistosa · sense punts",350,594,15,home.MUTED,align="center")
     status(p,app._on_error or "Confirmeu tots dos per començar.",36,630)
     button(p,BACK,"Surt de la sala",mouse)
+    if getattr(app,"_on_choose_game",False) and not state["proposal"]:
+        from ratlla_ui import shade
+        shade(N["pygame"],p);section(p,(12,116,676,410),"Tria el nou joc")
+        for k,r in zip(KINDS,HUB_GAMES):button(p,r,home.TITLES[k],mouse,k!=app._on_kind)
+        button(p,(24,399,652,42),"Cancel·la",mouse)
     draw_leave(app,p,mouse)
 
 def room_click(app,pos,state):
-    if app._on_pending:return
+    if app._on_pending or state.get("closed"):return
+    if getattr(app,"_on_choose_game",False):
+        if home.contains((24,399,652,42),pos):app._on_choose_game=False;return
+        for k,r in zip(KINDS,HUB_GAMES):
+            if home.contains(r,pos) and k!=app._on_kind:
+                app._on_choose_game=False;request(app,"propose",{"kind":k});return
+        return
     if home.contains(ROOM_COPY,pos):N["js"].window.ratllaCopyInvite(app._on_kind,app._on_code);return
     if home.contains(ROOM_READY,pos) and not state["proposal"]:request(app,"ready",{"ready":not state["consent"][app._on_side]});return
     if home.contains(ROOM_START,pos) and app._on_side==0 and state["joined"] and all(state["consent"]) and all(state["online"]) and not state["proposal"]:request(app,"start");return
     if state["proposal"] and app._on_side==1:
-        if home.contains(ROOM_ACCEPT,pos):request(app,"accept",{"accept":True});return
-        if home.contains(ROOM_REJECT,pos):request(app,"accept",{"accept":False});return
+        if home.contains(ROOM_ACCEPT,pos):request(app,"accept",{"accept":True,"proposal":state["proposal"]});return
+        if home.contains(ROOM_REJECT,pos):request(app,"accept",{"accept":False,"proposal":state["proposal"]});return
     if not state["proposal"] and app._on_side==0 and state["joined"] and home.contains(ROOM_CHANGE,pos):
-        request(app,"propose",{"kind":KINDS[(KINDS.index(app._on_kind)+1)%len(KINDS)]})
+        app._on_choose_game=True
 
 def install(namespace):
     global N
