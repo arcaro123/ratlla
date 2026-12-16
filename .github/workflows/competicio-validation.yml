@@ -63,6 +63,8 @@ jobs:
         env:
           RATLLA_HUB_SCREENSHOT: ${{ runner.temp }}/ratlla-hub.png
           RATLLA_ROOM_SCREENSHOT: ${{ runner.temp }}/ratlla-room.png
+          RATLLA_CHANGE_SCREENSHOT: ${{ runner.temp }}/ratlla-change.png
+          RATLLA_READY_SCREENSHOT: ${{ runner.temp }}/ratlla-ready.png
         run: |
           cp tests/test_lobby.py tests/export_online_parity.py "$RUNNER_TEMP/ratlla/"
           cd "$RUNNER_TEMP/ratlla"
@@ -87,6 +89,8 @@ jobs:
           path: |
             ${{ runner.temp }}/ratlla-hub.png
             ${{ runner.temp }}/ratlla-room.png
+            ${{ runner.temp }}/ratlla-change.png
+            ${{ runner.temp }}/ratlla-ready.png
           if-no-files-found: error
       - name: Build with Pygbag
         run: |
