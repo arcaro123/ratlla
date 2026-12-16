@@ -1,5 +1,5 @@
 import {Game,initial} from './engine.js';
-import {KINDS,type BoardKind,type Position,type Side,type Move} from './types.js';
+import {ONLINE_KINDS,type BoardKind,type Position,type Side,type Move} from './types.js';
 export const SERVER='https://corona-cega.onrender.com/ratlla/';
 export interface Session {kind:BoardKind;code:string;token:string}
 export interface RoomState {
@@ -23,7 +23,7 @@ export async function call(action:string,data:Record<string,unknown>={},signal?:
  finally{clearTimeout(timeout);signal?.removeEventListener('abort',abort)}
 }
 const KEY='ratlla_native_room_v1';
-export function readSession():Session|null{try{const p=JSON.parse(sessionStorage.getItem(KEY)??'null');return p&&KINDS.includes(p.kind)&&validCode(p.code)&&/^[a-f0-9]{48}$/.test(p.token)?p:null}catch{return null}}
+export function readSession():Session|null{try{const p=JSON.parse(sessionStorage.getItem(KEY)??'null');return p&&ONLINE_KINDS.includes(p.kind)&&validCode(p.code)&&/^[a-f0-9]{48}$/.test(p.token)?p:null}catch{return null}}
 export function saveSession(s:Session|null){try{if(s)sessionStorage.setItem(KEY,JSON.stringify(s));else sessionStorage.removeItem(KEY)}catch{}}
 export function replayRoom(s:RoomState):Position{
  if(s.kind==='stratego')throw Error('Stratego usa només la vista pública.');
