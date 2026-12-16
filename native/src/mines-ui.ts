@@ -1,12 +1,12 @@
 import {MinesRun,MINE_LEVELS,type MineLevel} from './mines.js';
 import {el,button} from './dom.js';
-let game=new MinesRun(),flagMode=false,timer:number|undefined;
+let game=new MinesRun(),flagMode=false,credited=false,timer:number|undefined;
 export function stopMines(){if(timer!==undefined)window.clearInterval(timer);timer=undefined}
 export function renderMines(parent:HTMLElement,back:()=>void,onWin:(points:number)=>void){
  stopMines();
  const panel=el('section','panel'),row=el('div','row'),hud=el('p','muted'),message=el('p','notice'),grid=el('div','mine-grid'),controls=el('div','row');
  message.setAttribute('aria-live','polite');grid.setAttribute('role','group');grid.setAttribute('aria-label','Tauler de Buscamines');
- let credited=false;
+
  function refresh(){
   grid.style.setProperty('--mine-n',String(game.n));grid.replaceChildren();
   for(let i=0;i<game.n*game.n;i++){
@@ -23,7 +23,7 @@ export function renderMines(parent:HTMLElement,back:()=>void,onWin:(points:numbe
  }
  function action(i:number,flag:boolean){if(flag)game.flag(i);else game.reveal(i);refresh();(grid.children[i] as HTMLElement|undefined)?.focus()}
  function reset(level:MineLevel){game=new MinesRun(level);credited=false;flagMode=false;refreshModes();refresh()}
- function refreshModes(){row.replaceChildren();for(const k of Object.keys(MINE_LEVELS) as MineLevel[])row.append(button(MINE_LEVELS[k][0],()=>reset(k),game.level===k?'active':''))}
+ function refreshModes(){toggle.textContent=flagMode?'Mode: banderes':'Mode: obrir';toggle.classList.toggle('active',flagMode);row.replaceChildren();for(const k of Object.keys(MINE_LEVELS) as MineLevel[])row.append(button(MINE_LEVELS[k][0],()=>reset(k),game.level===k?'active':''))}
  const toggle=button('Mode: obrir',()=>{flagMode=!flagMode;toggle.textContent=flagMode?'Mode: banderes':'Mode: obrir';toggle.classList.toggle('active',flagMode)});
  controls.append(toggle,button('Reiniciar',()=>{reset(game.level);toggle.textContent='Mode: obrir';toggle.classList.remove('active')}),button('Biblioteca',back));
  refreshModes();panel.append(row,hud,grid,message,controls);parent.append(panel);refresh();
