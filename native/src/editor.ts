@@ -1,8 +1,8 @@
 import {initial,legalMoves} from './engine.js';
 import {validateDraft} from './rules.js';
 import {KINDS,type BoardKind,type Position,type Side} from './types.js';
-const sizes:Record<BoardKind,number>={morris:24,c4:42,chess:64,go:81,shogi:81,stratego:100};
-const limits:Record<BoardKind,number>={morris:2,c4:2,chess:6,go:2,shogi:14,stratego:12};
+const sizes:Record<BoardKind,number>={morris:24,c4:42,chess:64,go:81,shogi:81,stratego:100,quoridor:81};
+const limits:Record<BoardKind,number>={morris:2,c4:2,chess:6,go:2,shogi:14,stratego:12,quoridor:2};
 const signed=(k:BoardKind)=>['chess','shogi','stratego'].includes(k);
 const assert=(ok:unknown,msg:string)=>{if(!ok)throw Error(msg)};
 const integer=(n:unknown,min:number,max:number)=>Number.isInteger(n)&&Number(n)>=min&&Number(n)<=max;
@@ -12,7 +12,7 @@ export function draft(k:BoardKind,empty=false):Position{
  const p=initial(k);if(empty){p.b.fill(0);if(k==='chess')p.castle=0;}return p
 }
 export function normalize(raw:Position):Position{
- assert(raw&&KINDS.includes(raw.kind),'Joc desconegut.');const k=raw.kind;
+ assert(raw&&KINDS.includes(raw.kind)&&raw.kind!=='quoridor','Joc desconegut.');const k=raw.kind;
  assert(raw.side===0||raw.side===1,'Torn incorrecte.');
  assert(Array.isArray(raw.b)&&raw.b.length===sizes[k]&&raw.b.every(x=>integer(x,signed(k)?-limits[k]:0,limits[k])),'Tauler incorrecte.');
  const p=initial(k);p.b=raw.b.slice();p.side=raw.side;p.history={};p.count=0;
@@ -47,7 +47,7 @@ export function decode(code:string):Position{
  assert((legacy||code.startsWith('RN1-'))&&code.length<=4096&&/^[A-Za-z0-9_-]+$/.test(code.slice(prefix)),'Codi de posició incorrecte.');
  const raw=JSON.parse(atob(code.slice(prefix).replace(/-/g,'+').replace(/_/g,'/')));
  if(!legacy)return normalize(raw);
- assert(raw?.v===1&&KINDS.includes(raw.kind)&&(raw.turn===1||raw.turn===2),'Format clàssic incorrecte.');
+ assert(raw?.v===1&&KINDS.includes(raw.kind)&&raw.kind!=='quoridor'&&(raw.turn===1||raw.turn===2),'Format clàssic incorrecte.');
  const k=raw.kind as BoardKind;assert(Array.isArray(raw.board)&&raw.board.length===sizes[k],'Tauler incorrecte.');
  const p=initial(k);p.b=k==='c4'?Array.from({length:42},(_,i)=>raw.board[(5-Math.floor(i/7))*7+i%7]):raw.board.slice();p.side=raw.turn-1 as Side;
  if(k==='morris'){assert(Array.isArray(raw.reserves)&&raw.reserves.length===2,'Reserva incorrecta.');p.unplaced=raw.reserves}
