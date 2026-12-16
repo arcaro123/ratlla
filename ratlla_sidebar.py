@@ -8,6 +8,8 @@ NAV_RECTS = {k: rects()[k] for k, _ in NAV}
 NAV_RECTS['stats'] = rects()['stats']
 _surface = None
 _painter = None
+_draw_key = None
+_scaled = None
 
 
 def layout(display_size, logical):
@@ -35,18 +37,24 @@ def side_pos(rect, pos):
 
 
 def active_key(app):
+    if app.state.startswith('ratlla_'):return 'ratlla_hub'
     if app.state.startswith('academy'): return 'academy'
     return app.state if app.state in NAV_RECTS else 'library'
 
 
 def draw(pg, display, rect, app):
-    global _surface, _painter
+    global _surface, _painter, _draw_key, _scaled
     if _surface is None:
         _surface = pg.Surface((WIDTH, HEIGHT))
         _painter = PygamePainter(pg, _surface)
     p = _painter
     mouse = side_pos(rect, pg.mouse.get_pos())
     active = active_key(app)
+    hover_key=next((key for key,r in NAV_RECTS.items() if contains(r,mouse)),None)
+    key=(active,hover_key,bool(getattr(app,'_sidebar_pending',None)))
+    if key==_draw_key and _scaled is not None and _scaled.get_size()==rect[2:]:
+        display.blit(_scaled,rect[:2]);return
+    _draw_key=key
     p.rect((0, 0, WIDTH, HEIGHT), SIDE)
     p.line((WIDTH - 1, 0), (WIDTH - 1, HEIGHT), LINE)
     logo(p)
@@ -63,11 +71,11 @@ def draw(pg, display, rect, app):
         icon(p, key, r[0] + 10, r[1] + 13, c)
         p.text(label, r[0] + 40, r[1] + 12, 15, c, 'bold' if selected else 'sans', maxw=150)
     if getattr(app, '_sidebar_pending', None):
-        p.rect((12, 510, 194, 105), ACTIVE, GOLD)
-        p.text('Sortir de la partida?', 22, 522, 14, GOLD, 'bold', maxw=174)
-        p.text('Torna a prémer', 22, 548, 13, IVORY)
-        p.text('la mateixa opció.', 22, 566, 13, IVORY)
-        p.text('Desa abans de sortir.', 22, 590, 12, MUTED, maxw=174)
+        p.rect((12, 595, 194, 105), ACTIVE, GOLD)
+        p.text('Sortir de la partida?', 22, 607, 14, GOLD, 'bold', maxw=174)
+        p.text('Torna a prémer', 22, 633, 13, IVORY)
+        p.text('la mateixa opció.', 22, 651, 13, IVORY)
+        p.text('Desa abans de sortir.', 22, 675, 12, MUTED, maxw=174)
     p.line((24, 714), (194, 714), LINE)
     r = NAV_RECTS['stats']
     p.rect(r, ACTIVE if active == 'stats' or contains(r, mouse) else SIDE,
@@ -76,14 +84,18 @@ def draw(pg, display, rect, app):
     p.text('Estadístiques', 57, 738, 15, IVORY, 'bold', maxw=145)
     p.text('El teu progrés', 57, 759, 11, MUTED)
     p.text('RATLLA / 01', 24, 822, 10, DIM, 'bold')
-    display.blit(_surface if rect[2:] == (WIDTH, HEIGHT) else
-                 pg.transform.smoothscale(_surface, rect[2:]), rect[:2])
+    _scaled=_surface if rect[2:] == (WIDTH, HEIGHT) else pg.transform.smoothscale(_surface,rect[2:])
+    display.blit(_scaled,rect[:2])
 
 
 def navigate(app, key):
     target = 'main' if key == 'library' else key
     if target == app.state:
         app._sidebar_pending = None
+        return
+    if app.state.startswith('ratlla_') and getattr(app,'_on_token',''):
+        from ratlla_online import confirm_leave
+        confirm_leave(app)
         return
     playing = app.state == 'play' or (app.state == 'saves' and app.save_mode)
     if playing and app.game is not None and not app.result:
@@ -97,7 +109,10 @@ def navigate(app, key):
         finish(app)
     if playing:
         app.leave()
-    app.state = target
+    if target == 'ratlla_hub':
+        from ratlla_online import open_hub
+        open_hub(app)
+    else:app.state = target
     app.save_mode = False
     app.page = 0
     app.stats_tab = 0

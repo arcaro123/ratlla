@@ -53,7 +53,9 @@ def normalize(raw,points=0):
 
 def progress():
     save=A["SAVE"]
-    p=save.setdefault("academy",normalize({},save["points"]))
+    p=save.get("academy")
+    if not isinstance(p,dict):
+        p=normalize({},save["points"]);save["academy"]=p
     if not p["unlocked"] and save["points"]>=UNLOCK:
         p["unlocked"]=True
         A["write_save"]()
@@ -358,8 +360,13 @@ def btn(p,r,label,mouse,enabled=True,accent=False):
     x,y,w,h=r
     p.rect(r,GOLD if accent and enabled else ACTIVE if enabled and contains(r,mouse) else SIDE,GOLD if enabled else LINE)
     p.text(label,x+w//2,y+(h-20)//2,19,SIDE if accent and enabled else IVORY if enabled else DIM,"bold",align="center",maxw=w-12)
+_painter_cache=None
 def painter():
-    return PygamePainter(A["pygame"],A["SCREEN"])
+    global _painter_cache
+    surface=A["SCREEN"];pg=A["pygame"]
+    if _painter_cache is None or _painter_cache.surface is not surface or _painter_cache.pg is not pg:
+        _painter_cache=PygamePainter(pg,surface)
+    return _painter_cache
 def base(p,title,sub):
     p.image("background.jpg",(0,0,700,750));p.rect((0,0,700,106),SIDE)
     p.text("RATLLA  /  ACADÈMIA",24,12,16,GOLD,"bold")
@@ -401,7 +408,7 @@ def board(p,k,g,x=32,y=145,size=322):
             p.rect((xx,yy,cell,cell),(177,151,107) if (r+c)%2==0 or k=="shogi" else (88,111,105),LINE)
             if v:
                 if k=="chess":
-                    A["draw_chess_piece"](abs(v),xx+cell//2,yy+cell//2,cell-6,IVORY if v>0 else (41,52,55), (54,52,47) if v>0 else (205,185,143))
+                    A["draw_chess_piece"](abs(v),xx+cell//2,yy+cell//2,max(12,int(cell*.63)),IVORY if v>0 else (41,52,55), (54,52,47) if v>0 else (205,185,143))
                 else:
                     A["shogi_piece"](v,pg.Rect(xx+2,yy+2,cell-4,cell-4),True)
         if r==n-1:p.text(chr(97+c),xx+3,yy+cell-12,10,SIDE,"bold")
@@ -586,6 +593,8 @@ def draw_academy(app):
         p.text(DIFF_DESC[difficulty] if pr["unlocked"] else "Desbloqueja l'acadèmia amb 1.000 punts.",24,623,17,MUTED,maxw=652)
         btn(p,START,"Comença l'entrenament",mouse,pr["unlocked"],True)
         btn(p,BACK,"Biblioteca",mouse)
+        from ratlla_editor import ENTRY
+        btn(p,ENTRY,"Editor",mouse,pr["unlocked"],True)
         btn(p,BUY,"Entrenador personal" if pr["coach"] else "Entrenador · 5.000 pts",mouse,pr["coach"] or pts>=PRICE,True)
     else:
         k=app._ac_kind;g=app._ac_board
@@ -680,6 +689,8 @@ def process_academy(app,events):
                 else:app._ac_message="Encara et falten punts."
                 return
             if not progress()["unlocked"]:continue
+            from ratlla_editor import ENTRY,open_editor
+            if contains(ENTRY,pos):open_editor(app);return
             for k,r in zip(GAMES,game_rows()):
                 if contains(r,pos):app._ac_kind=k;return
             for mode,r in zip(("best","tactics"),MODES):
@@ -760,6 +771,7 @@ def install(namespace):
     from ratlla_bots import install as install_bots
     from ratlla_replay import install as install_replay, draw_replay, process_replay, update_replay, STATES
     from ratlla_stratego import install as install_stratego
+    import ratlla_editor as editor
     global A
     A=namespace
     install_bots(namespace)
@@ -768,6 +780,7 @@ def install(namespace):
     old_process,old_draw,old_update,old_bot=App.process,App.draw,App.update,App.bot_step
     def process(app,events):
         from ratlla_home import contains
+        if app.state in editor.STATES:return editor.process(app,events)
         if app.state in STATES:return process_replay(app,events)
         if app.state in ("academy_coach","academy_training","academy_report"):
             return process_training(app,events)
@@ -792,6 +805,7 @@ def install(namespace):
                     open_coach(app);return
         return old_process(app,events)
     def draw(app):
+        if app.state in editor.STATES:return editor.draw(app)
         if app.state in STATES:
             A["select_screen"](False);draw_replay(app);return
         if app.state in ("academy_coach","academy_training","academy_report"):
@@ -803,6 +817,7 @@ def install(namespace):
             if getattr(app,"_ac_coach_open",False):draw_coach(app)
             else:btn(painter(),COACH,"Entrenador",A["mouse_pos"](),True,True)
     def update(app):
+        if app.state in editor.STATES:return editor.update(app)
         progress()
         if app.state in STATES:return update_replay(app)
         if app.state in ("academy_coach","academy_training","academy_report"):
@@ -810,6 +825,7 @@ def install(namespace):
         if app.state in ("academy","academy_round") or (app.state=="play" and getattr(app,"_ac_coach_open",False)):return
         return old_update(app)
     def bot(app):
+        if app.state in editor.STATES:return
         if app.state in STATES:return
         if app.state in ("academy_coach","academy_training","academy_report"):return
         if getattr(app,"_ac_coach_open",False):return
