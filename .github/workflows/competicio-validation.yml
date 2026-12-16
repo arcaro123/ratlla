@@ -85,6 +85,7 @@ jobs:
           RATLLA_WIN2_SHOGI: ${{ runner.temp }}/ratlla-win2-shogi.png
           RATLLA_WIN2_GO: ${{ runner.temp }}/ratlla-win2-go.png
           RATLLA_WIN2_STRATEGO: ${{ runner.temp }}/ratlla-win2-stratego.png
+          RATLLA_PUZZLE_MENU: ${{ runner.temp }}/ratlla-puzzle-menu.png
           RATLLA_PERF_1440: ${{ runner.temp }}/ratlla-perf-desktop.png
           RATLLA_PERF_390: ${{ runner.temp }}/ratlla-perf-portrait.png
           RATLLA_PERF_844: ${{ runner.temp }}/ratlla-perf-landscape.png
@@ -103,7 +104,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: arcaro123/CORONA-CEGA
-          ref: af3514183293fbffb9b51fdbf23f277bf78d4ee4
+          ref: 262009ffbc34001ca8d187de1dc8de253081823a
           path: .ratlla-test-server
       - name: Validate HTTP rooms and exact client/server parity
         run: |
@@ -139,6 +140,7 @@ jobs:
             ${{ runner.temp }}/ratlla-win2-shogi.png
             ${{ runner.temp }}/ratlla-win2-go.png
             ${{ runner.temp }}/ratlla-win2-stratego.png
+            ${{ runner.temp }}/ratlla-puzzle-menu.png
             ${{ runner.temp }}/ratlla-perf-desktop.png
             ${{ runner.temp }}/ratlla-perf-portrait.png
             ${{ runner.temp }}/ratlla-perf-landscape.png
