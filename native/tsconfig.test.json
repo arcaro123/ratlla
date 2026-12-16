@@ -15,6 +15,7 @@
     "src/mines.ts",
     "src/dino.ts",
     "src/editor.ts",
-    "src/online.ts"
+    "src/online.ts",
+    "src/tournaments.ts"
   ]
 }
