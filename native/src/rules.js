@@ -1,3 +1,4 @@
+import {quoridorInitial,quoridorLegal,quoridorMove,quoridorChoose,quoridorValid} from './quoridor.js';
 import {strategoInitial,strategoMove,strategoLegal,strategoChoose} from './stratego.js';
 // Authoritative RATLLA rules. Independent of Corona Cega engine and storage.
 "use strict";
@@ -16,6 +17,7 @@ for(let t=1;t<8;t+=2)morrisLines.push([t,t+8,t+16]);
 const shProm={1:9,2:10,3:11,4:12,6:13,7:14};
 const shBase={9:1,10:2,11:3,12:4,13:6,14:7};
 function initial(kind){
+ if(kind==='quoridor')return quoridorInitial();
  if(kind==='stratego')return strategoInitial();
  const g={kind,side:0,winner:null,draw:false,count:0,history:{}};
  if(kind==="c4")g.b=Array(42).fill(0);
@@ -209,6 +211,7 @@ function shogi(g,m){
  return true;
 }
 function move(g,m){
+ if(g?.kind==='quoridor')return quoridorMove(g,m);
  if(!g||g.winner!==null||g.draw)return false;
  if(g.kind==='stratego')return strategoMove(g,m);
  const f={c4,morris,go,chess,shogi}[g.kind];if(!f||!f(g,m))return false;
@@ -219,6 +222,7 @@ function move(g,m){
 }
 // Bounded tournament AI, based only on the current public game state.
 function tournamentBot(g,random=Math.random){
+ if(g?.kind==='quoridor')return quoridorChoose(g,'medium',random);
  if(!g||g.winner!==null||g.draw)return undefined;
  if(g.kind==='stratego')return strategoChoose(g,'medium',random);
  const side=g.side,s=side===0?1:-1;
@@ -290,6 +294,7 @@ function tournamentBot(g,random=Math.random){
 }
 // Browser adapter: enumerate using the very same authoritative rules.
 function legalMoves(g){
+ if(g.kind==='quoridor')return quoridorLegal(g);
  if(g.winner!==null||g.draw)return [];
  if(g.kind==="stratego")return strategoLegal(g);
  if(g.kind==="chess")return chessLegal(g);
@@ -305,6 +310,7 @@ function legalMoves(g){
 export {initial,move,legalMoves,tournamentBot};
 
 export function validateDraft(g){
+ if(g.kind==='quoridor'&&!quoridorValid(g))return 'Posició de Quoridor incorrecta.';
  if(g.kind==='go'&&g.b.some((v,i)=>v&&!group(g.b,i)[1].size))return 'Hi ha grups sense llibertats.';
  if(g.kind==='chess'&&chessAttack(g.b,g.b.indexOf(g.side===0?-6:6),g.side===0?1:-1))return 'El rei del color que no juga està en escac.';
  if(g.kind==='shogi'&&shChecked(g.b,g.side===0?-1:1))return 'El rei del color que no juga està en escac.';
