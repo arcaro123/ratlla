@@ -401,7 +401,7 @@ def board(p,k,g,x=32,y=145,size=322):
             p.rect((xx,yy,cell,cell),(177,151,107) if (r+c)%2==0 or k=="shogi" else (88,111,105),LINE)
             if v:
                 if k=="chess":
-                    A["draw_chess_piece"](abs(v),xx+cell//2,yy+cell//2,cell-6,IVORY if v>0 else (41,52,55), (54,52,47) if v>0 else (205,185,143))
+                    A["draw_chess_piece"](abs(v),xx+cell//2,yy+cell//2,max(12,int(cell*.63)),IVORY if v>0 else (41,52,55), (54,52,47) if v>0 else (205,185,143))
                 else:
                     A["shogi_piece"](v,pg.Rect(xx+2,yy+2,cell-4,cell-4),True)
         if r==n-1:p.text(chr(97+c),xx+3,yy+cell-12,10,SIDE,"bold")
