@@ -155,14 +155,14 @@ def play(k,g,m):
     if k=="stratego":return g.play(*m)
     ac.play(k,g,m)
 def qualifies(k,g,m,goal):
-    h=copy.deepcopy(g);side=g.turn
+    side=g.turn
     if goal=="capture":
         if k=="go":return ac.A["go_play"](g.board,m,g.cur)[1]>=1
         if k in ("chess","shogi"):return bool(g.board[m[1]]) or k=="chess" and m[3]==1
         if k=="stratego":
             target=g.board.get(m[1]);return bool(target and st.combat(g.board[m[0]][1],target[1])>=0)
         return False
-    play(k,h,m)
+    h=copy.deepcopy(g);play(k,h,m)
     if goal=="win":return h.winner==side
     if goal=="defend":
         if h.winner==side or h.draw:return True
@@ -194,7 +194,7 @@ def example(k,goal="win"):
         b[76]=8;b[4]=-8;b[40]=7;b[41]=-5;b[31]=-4
         goal="capture"
     else:
-        b[95]=1;b[44]=1+2;b[47]=-1;b[13]=-3
+        b[95]=1;b[34]=1+2;b[37]=-1;b[13]=-3
         goal="win"
     g=build(d);sol=solutions(k,g,goal)
     require(bool(sol),"No s'ha pogut generar un repte verificat.")
