@@ -7,7 +7,7 @@ export interface Position {
  history:Record<string,number>; unplaced?:number[]; passes?:number; castle?:number;
  ep?:number; half?:number; hands?:number[][]; revealed?:number[]; moved?:number[]; captured?:number[][];
 }
-export interface GameRecord {kind:BoardKind; initial:Position; moves:Move[]; mode:'local'|'bot'|'practice'|'online'; difficulty:Difficulty; date:string; finished:boolean;assisted?:boolean;hinted?:boolean}
+export interface GameRecord {kind:BoardKind; initial:Position; moves:Move[]; mode:'local'|'bot'|'practice'|'online'; difficulty:Difficulty; date:string; finished:boolean;id?:string;assisted?:boolean;hinted?:boolean}
 export const LABELS:Record<BoardKind,string>={morris:'Tres en ratlla',c4:'4 en ratlla',chess:'Escacs',go:'Go',shogi:'Shogi',stratego:'Stratego'};
 export const KINDS:BoardKind[]=['morris','c4','chess','go','shogi','stratego'];
 export const sameMove=(a:Move,b:Move)=>JSON.stringify(a)===JSON.stringify(b);
