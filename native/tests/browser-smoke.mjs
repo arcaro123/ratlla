@@ -2,10 +2,13 @@ import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
 import {createServer} from 'node:http';
 import {readFile,stat} from 'node:fs/promises';
+import {createRequire} from 'node:module';
 import {resolve,extname,sep} from 'node:path';
+const original=process.env.RATLLA_TEST_SERVER?createRequire(import.meta.url)(resolve(process.env.RATLLA_TEST_SERVER)):null;
 const root=resolve('dist'),prefix='/ratlla/native/';
 const mime={'.html':'text/html','.js':'text/javascript','.css':'text/css','.png':'image/png','.jpg':'image/jpeg','.svg':'image/svg+xml','.wav':'audio/wav'};
 const server=createServer(async(req,res)=>{
+ if(original&&req.url.startsWith('/ratlla/')&&!req.url.startsWith(prefix)){original.handle(req,res,new URL(req.url,'http://localhost').pathname);return}
  try{const path=decodeURIComponent(new URL(req.url,'http://localhost').pathname);if(!path.startsWith(prefix)){res.writeHead(404).end();return}
  let file=resolve(root,path.slice(prefix.length)||'index.html');if(!file.startsWith(root+sep)){res.writeHead(403).end();return}
  if((await stat(file)).isDirectory())file=resolve(file,'index.html');
@@ -49,6 +52,36 @@ try{
  await page.setViewportSize({width:390,height:844});await nav('Biblioteca');assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'mobile horizontal overflow');
  await page.locator('.game-card').nth(1).click();await button('Dos jugadors').click();await button('Començar partida').click();assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'mobile board horizontal overflow');
  console.log('Academy, editor, shop, saves and mobile layout OK');
+ if(original){
+  const clients=[];
+  async function client(){const context=await browser.newContext();clients.push(context);
+   await context.route('https://corona-cega.onrender.com/ratlla/**',async route=>{
+    const action=new URL(route.request().url()).pathname;
+    const response=await route.fetch({url:'http://127.0.0.1:'+server.address().port+action});
+    await route.fulfill({response});
+   });const p=await context.newPage();p.on('pageerror',e=>failures.push(e.message));await p.goto(url);await p.locator('nav').getByRole('button',{name:'Multijugador',exact:true}).click();await p.getByText('Servidor connectat',{exact:true}).waitFor();return p
+  }
+  const action=(p,name)=>p.locator('main').getByRole('button',{name,exact:true});
+  async function occupied(p,n){await p.waitForFunction(count=>document.querySelectorAll('.board .cell.occupied').length===count,n)}
+  try{
+   const a=await client(),b=await client();
+   await a.getByLabel('Àlies de jugador').fill('Prova A');await action(a,'Crear sala').click();
+   await a.getByRole('heading',{name:/Sala [A-F0-9]{6}/}).waitFor();
+   const heading=await a.getByRole('heading',{name:/Sala [A-F0-9]{6}/}).textContent(),code=heading.match(/[A-F0-9]{6}$/)[0];
+   await b.getByLabel('Àlies de jugador').fill('Prova B');await b.getByLabel('Codi de sala').fill(code);await action(b,'Entrar amb codi').click();
+   await action(a,'Estic preparat').click();await action(b,'Estic preparat').click();await action(a,'Començar').click();
+   await a.locator('.board.c4').waitFor();await b.locator('.board.c4').waitFor();
+   await a.locator('.board .cell').nth(3).click();await occupied(b,1);
+   await b.locator('.board .cell').nth(2).click();await occupied(a,2);
+   await b.reload();await b.locator('nav').getByRole('button',{name:'Multijugador',exact:true}).click();await occupied(b,2);
+   await action(a,'Permetre espectadors').click();await action(b,'Permetre espectadors').click();
+   const spec=a.getByText(/Codi espectador: [A-F0-9]{12}/);await spec.waitFor();const spectatorCode=(await spec.textContent()).match(/[A-F0-9]{12}$/)[0];
+   const c=await client();await c.getByLabel('Codi espectador').fill(spectatorCode);await action(c,'Veure partida').click();await occupied(c,2);assert.equal(await c.locator('.board .cell:not(:disabled)').count(),0);
+   await a.locator('.board .cell').nth(3).click();await occupied(c,3);
+   await action(a,'Retirar consentiment espectador').click();await c.getByRole('heading',{name:'Sales privades',exact:true}).waitFor({timeout:15000});
+   console.log('Original isolated server: room, turns, reconnect, spectator consent OK');
+  }finally{for(const context of clients)await context.close()}
+ }
  assert.deepEqual(failures,[]);
  await page.close();
 }finally{await browser?.close();await new Promise(r=>server.close(r))}
