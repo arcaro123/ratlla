@@ -13,6 +13,7 @@ CREATE=(358,225,318,44)
 FORMAT=(24,288,318,42)
 COUNT=(358,288,318,42)
 CLOCK=(24,510,652,40)
+BOTS=(24,558,652,40)
 GAME_ROWS=tuple((24+i%2*330,350+i//2*50,318,43) for i in range(6))
 READY=(24,610,318,42)
 START=(358,610,318,42)
@@ -72,7 +73,7 @@ def online():
 def init(app,mode="ratlla_tournament",resume=False):
     o=online();o.bridge()
     app.state=mode;app._tour_pending="";app._tour_error="";app._tour_next=0;app._tour_input="";app._tour_edit=False
-    app._tour_format="knockout";app._tour_count=4;app._tour_clock=10;app._tour_games=["c4","chess"];app._tour_page=0
+    app._tour_format="knockout";app._tour_count=4;app._tour_clock=10;app._tour_bots=0;app._tour_games=["c4","chess"];app._tour_page=0
     if not resume:
         app._tour_state=None;app._tour_token="";app._tour_code="";app._tour_watch=None;app._tour_board=None;app._tour_signature=None;app._tour_request_id=None
         if mode=="ratlla_tournament":
@@ -170,13 +171,14 @@ def draw(app):
         button(p,COUNT,str(app._tour_count)+" participants",mouse,enabled)
         for k,r in zip(o.KINDS,GAME_ROWS):button(p,r,("✓ " if k in app._tour_games else "")+home.TITLES[k],mouse,enabled,k in app._tour_games)
         button(p,CLOCK,"Rellotge: "+(str(app._tour_clock)+" min per jugador" if app._tour_clock else "Sense límit"),mouse,enabled)
-        p.text("Lliga: 3 punts per victòria, 1 per empat.",24,558,15,home.MUTED)
-        p.text("Eliminatòria: les taules es repeteixen.",24,572,15,home.MUTED)
+        button(p,BOTS,"Bots: "+str(app._tour_bots)+" · Només quatre en ratlla",mouse,enabled and app._tour_games==["c4"])
+        p.text("Lliga: 3 punts per victòria, 1 per empat.",24,610,15,home.MUTED)
+        p.text("Eliminatòria: les taules es repeteixen.",24,634,15,home.MUTED)
     elif t["status"]=="lobby":
         code_panel(p,(24,120,652,96),t["code"])
         p.text(str(len(t["players"]))+"/"+str(t["count"])+" participants · "+(str(t["clockMinutes"])+" min/jugador" if t.get("clockMinutes") else "Sense rellotge"),24,230,18,home.GOLD,"bold")
         for i,v in enumerate(t["players"]):
-            y=265+i*38;p.rect((24,y,652,32),home.PANEL,home.LINE);p.text(v["name"]+(" · Tu" if i==t["seat"] else ""),36,y+6,16,home.IVORY,maxw=420);p.text("Preparat" if v["ready"] else "Pendent",664,y+6,15,home.GOLD if v["ready"] else home.MUTED,align="right")
+            y=265+i*38;p.rect((24,y,652,32),home.PANEL,home.LINE);p.text(v["name"]+(" · IA" if v.get("bot") else " · Tu" if i==t["seat"] else ""),36,y+6,16,home.IVORY,maxw=420);p.text("Preparat" if v["ready"] else "Pendent",664,y+6,15,home.GOLD if v["ready"] else home.MUTED,align="right")
         button(p,READY,"No estic preparat" if t["players"][t["seat"]]["ready"] else "Estic preparat",mouse,enabled)
         button(p,START,"Comença",mouse,enabled and t["seat"]==0 and len(t["players"])==t["count"] and all(v["ready"] for v in t["players"]),True)
     else:
@@ -229,17 +231,19 @@ def process(app,events):
         if not t:
             if home.contains(INPUT,pos):app._tour_edit=True
             elif home.contains(JOIN,pos) and len(app._tour_input)==8:request(app,"tournament_join",{"tournament":app._tour_input})
-            elif home.contains(CREATE,pos) and app._tour_games:request(app,"tournament_create",{"format":app._tour_format,"count":app._tour_count,"games":app._tour_games,"clockMinutes":app._tour_clock})
+            elif home.contains(CREATE,pos) and app._tour_games:request(app,"tournament_create",{"format":app._tour_format,"count":app._tour_count,"games":app._tour_games,"clockMinutes":app._tour_clock,"botCount":app._tour_bots})
             elif home.contains(CLOCK,pos):
                 opts=[0,5,10,20];app._tour_clock=opts[(opts.index(app._tour_clock)+1)%len(opts)]
-            elif home.contains(FORMAT,pos):app._tour_format="league" if app._tour_format=="knockout" else "knockout";app._tour_count=4
+            elif home.contains(BOTS,pos) and app._tour_games==["c4"]:app._tour_bots=(app._tour_bots+1)%app._tour_count
+            elif home.contains(FORMAT,pos):app._tour_format="league" if app._tour_format=="knockout" else "knockout";app._tour_count=4;app._tour_bots=min(app._tour_bots,3)
             elif home.contains(COUNT,pos):
-                opts=[2,4,8] if app._tour_format=="knockout" else list(range(2,9));app._tour_count=opts[(opts.index(app._tour_count)+1)%len(opts)]
+                opts=[2,4,8] if app._tour_format=="knockout" else list(range(2,9));app._tour_count=opts[(opts.index(app._tour_count)+1)%len(opts)];app._tour_bots=min(app._tour_bots,app._tour_count-1)
             else:
                 for k,r in zip(o.KINDS,GAME_ROWS):
                     if home.contains(r,pos):
                         if k in app._tour_games:app._tour_games.remove(k)
                         else:app._tour_games.append(k)
+                        if app._tour_games!=["c4"]:app._tour_bots=0
         elif t["status"]=="lobby":
             if home.contains(READY,pos):request(app,"tournament_ready",{"ready":not t["players"][t["seat"]]["ready"]})
             elif home.contains(START,pos) and t["seat"]==0:request(app,"tournament_start")
