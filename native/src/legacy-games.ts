@@ -27,7 +27,7 @@ export function convertClassicSlot(raw:unknown,index:number):GameRecord|null{
  try{
  const slot=object(raw),k=slot.kind as BoardKind;if(!['morris','c4','chess','go','shogi'].includes(k)||!['local','bot'].includes(String(slot.mode))||!['easy','medium','hard','impossible'].includes(String(slot.difficulty)))return null;
  // The current native opponent always controls side 1. Preserve unsupported side selections in the original save.
- if(slot.mode==='bot'&&slot.human_first!==true)return null;
+ if(slot.mode==='bot'&&typeof slot.human_first!=='boolean')return null;
  const state=object(decode(slot.game));if(state.winner||state.draw)return null;
  if(k==='morris'){const rules=object(state.rules);if(rules.pieces!==7||rules.fly!==true||rules.diag!==false)return null}
  const stack=state.stack;if(!Array.isArray(stack)||stack.length>160||state.move_count!==stack.length)return null;
@@ -46,6 +46,6 @@ export function convertClassicSlot(raw:unknown,index:number):GameRecord|null{
  if(signature(g.position)!==signature(snapshot(k,state)))return null;
  const date=String(slot.date??'').match(/^(\d{2})\/(\d{2})\/(\d{4}) (\d{2}):(\d{2})$/);
  g.record.date=date?date[3]+'-'+date[2]+'-'+date[1]+'T'+date[4]+':'+date[5]+':00.000Z':'2000-01-01T00:00:00.000Z';
- g.record.id='classic:'+index+':'+g.record.date+':'+k;g.record.assisted=slot.assisted===true;g.record.hinted=slot.hinted===true;return g.record
+ g.record.id='classic:'+index+':'+g.record.date+':'+k;if(slot.mode==='bot')g.record.humanSide=slot.human_first===false?1:0;g.record.assisted=slot.assisted===true;g.record.hinted=slot.hinted===true;return g.record
  }catch{return null}
 }
