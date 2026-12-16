@@ -26,23 +26,32 @@ export function defenseMoves(p:Position):Move[]{
  if(!winningMoves(rival).length)return [];
  return legalMoves(p).filter(m=>{const h=structuredClone(p);return move(h,m)&&(h.draw||h.winner===p.side||!winningMoves(h).length)});
 }
+function captureCandidates(p:Position):number[]{
+ const rival=p.side===0?2:1,seen=new Set<number>(),out=new Set<number>();
+ for(let i=0;i<81;i++)if(p.b[i]===rival&&!seen.has(i)){
+  const todo=[i],libs=new Set<number>();seen.add(i);
+  while(todo.length){const j=todo.pop()!;const ns=[...(j%9>0?[j-1]:[]),...(j%9<8?[j+1]:[]),...(j>=9?[j-9]:[]),...(j<72?[j+9]:[])];
+   for(const n of ns){if(!p.b[n])libs.add(n);else if(p.b[n]===rival&&!seen.has(n)){seen.add(n);todo.push(n)}}}
+  if(libs.size===1)out.add([...libs][0])
+ }return [...out]
+}
 export function captureMoves(p:Position):Move[]{
- if(p.kind!=='go')return [];
- const rival=p.side===0?2:1, before=p.b.filter(v=>v===rival).length;
- return legalMoves(p).filter(m=>{if(m===null)return false;const h=structuredClone(p);return move(h,m)&&h.b.filter(v=>v===rival).length<before});
+ if(p.kind!=='go'||p.winner!==null||p.draw)return [];
+ const rival=p.side===0?2:1,before=p.b.filter(v=>v===rival).length;
+ return captureCandidates(p).filter(m=>{const h=structuredClone(p);return move(h,m)&&h.b.filter(v=>v===rival).length<before})
 }
 export function forcedMoves(p:Position,goal:'win2'|'capture2',budget=40000):Move[]{
  if(goal==='win2'&&!['c4','morris','chess','shogi'].includes(p.kind)||goal==='capture2'&&p.kind!=='go')return [];
  let remaining=budget;
  function next(g:Position,m:Move){if(--remaining<0)throw Error('Anàlisi massa complexa');const h=structuredClone(g);return move(h,m)?h:null}
  function success(g:Position){const rival=g.side===0?2:1,before=g.b.filter(v=>v===rival).length;
-  return legalMoves(g).some(m=>{const h=next(g,m);return !!h&&(goal==='win2'?h.winner===g.side:m!==null&&h.b.filter(v=>v===rival).length<before)})
+  return (goal==='capture2'?captureCandidates(g):legalMoves(g)).some(m=>{const h=next(g,m);return !!h&&(goal==='win2'?h.winner===g.side:m!==null&&h.b.filter(v=>v===rival).length<before)})
  }
  const rival=p.side===0?2:1,before=p.b.filter(v=>v===rival).length;
  try{return legalMoves(p).filter(m=>{const h=next(p,m);if(!h)return false;
   if(goal==='win2'?h.winner===p.side:h.b.filter(v=>v===rival).length<before)return false;
   if(h.winner!==null||h.draw)return false;
-  const replies=legalMoves(h);return replies.length>0&&replies.every(reply=>{const g=next(h,reply);return !!g&&!g.draw&&g.winner===null&&success(g)})
+  const replies=legalMoves(h);if(goal==='capture2')replies.sort((a,b)=>a===null?-1:b===null?1:0);return replies.length>0&&replies.every(reply=>{const g=next(h,reply);return !!g&&!g.draw&&g.winner===null&&success(g)})
  })}catch{return []}
 }
 export function exercise(p:Position,goal:Exercise['goal'],source:string):Exercise|null{
