@@ -6,12 +6,12 @@ import {renderEditor} from './editor-ui.js';
 import {board,hand} from './board.js';
 import {el,button} from './dom.js';
 import {load,save} from './storage.js';
-import {loadCoach,saveCoach,emptySkill,stage,focus,grade,lesson,missed,type Exercise} from './coach.js';
+import {loadCoach,saveCoach,emptySkill,stage,focus,grade,lesson,missed,winningMoves,captureMoves,type Exercise} from './coach.js';
 import {KINDS,LABELS,sameMove,type BoardKind,type Difficulty,type Move,type GameRecord,type Position} from './types.js';
 
 const root=document.querySelector<HTMLElement>('#app')!;
 const profile=load();
-const coach=loadCoach();let coachKind:BoardKind='c4',challenge:Exercise|null=null,challengeDone=false,challengeHelp=false;
+const coach=loadCoach();let coachKind:BoardKind='c4',challenge:Exercise|null=null,challengeDone=false,challengeHelp=false,challengeStep=0;let challengeChoices:Move[]=[];
 const levels:Record<Difficulty,string>={easy:'Fàcil',medium:'Normal',hard:'Difícil',impossible:'Impossible'};
 let screen='Biblioteca',kind:BoardKind='c4',difficulty:Difficulty='medium',mode:GameRecord['mode']='local';
 let game:Game|null=null,source:number|null=null,hint:Move|undefined,notice='',busy=false,request=0,recorded=false;
@@ -52,7 +52,13 @@ function apply(m:Move){
  if(!game||busy)return;
  if(challenge){
   if(challengeDone||!game.legal().some(x=>sameMove(x,m)))return;
-  const correct=challenge.solutions.some(x=>sameMove(x,m));
+  const correct=challengeChoices.some(x=>sameMove(x,m));
+  if(correct&&challengeStep===0&&['win2','capture2'].includes(challenge.goal)){
+   game.play(m);const reply=game.legal()[0];
+   if(reply===undefined||!game.play(reply)){notice='No s’ha pogut reproduir la defensa.';challengeDone=true;render();return}
+   challengeChoices=challenge.goal==='win2'?winningMoves(game.position):captureMoves(game.position);
+   challengeStep=1;source=null;hint=undefined;notice='El rival ha respost. Completa ara la segona jugada.';render();return;
+  }
   coach[challenge.kind]=grade(coach[challenge.kind]??emptySkill(),challenge.goal,correct&&!challengeHelp);saveCoach(coach);
   challengeDone=true;
   if(correct)game.play(m);
@@ -127,7 +133,7 @@ function match(parent:HTMLElement){
  if(g.position.kind==='go')tools.append(button('Passar torn',()=>apply(null),'',locked));
  if(challenge){
   tools.prepend(el('h2','',challenge.title),el('p','muted',challenge.source));
-  tools.append(button('Pista',()=>{challengeHelp=true;hint=challenge?.solutions[0];notice='Observa la casella marcada.';render()},'',locked),button('Resoldre',()=>{if(!challenge)return;challengeHelp=true;apply(challenge.solutions[0])},'',locked),button('Tornar a intentar',()=>{if(challenge)startChallenge(challenge)}),button('Acadèmia',()=>navigate('Acadèmia')));
+  tools.append(button('Pista',()=>{challengeHelp=true;hint=challengeChoices[0];notice='Observa la casella marcada.';render()},'',locked),button('Resoldre',()=>{if(!challenge)return;challengeHelp=true;if(challengeChoices.length)apply(challengeChoices[0])},'',locked),button('Tornar a intentar',()=>{if(challenge)startChallenge(challenge)}),button('Acadèmia',()=>navigate('Acadèmia')));
   layout.append(surface,tools);parent.append(layout);return
  }
  tools.append(button('Demanar pista',()=>requestAI(true),'',locked));
@@ -138,7 +144,7 @@ function match(parent:HTMLElement){
 }
 function practicePosition(p:Position){cancel();challenge=null;game=new Game(p.kind,'practice','medium',p);source=null;hint=undefined;recorded=false;navigate('Partida')}
 function startChallenge(e:Exercise){
- cancel();challenge=e;challengeDone=false;challengeHelp=false;game=new Game(e.kind,'practice','medium',e.position);source=null;hint=undefined;recorded=false;navigate('Partida')
+ cancel();challenge=e;challengeDone=false;challengeHelp=false;challengeStep=0;challengeChoices=e.solutions.slice();game=new Game(e.kind,'practice','medium',e.position);source=null;hint=undefined;recorded=false;navigate('Partida')
 }
 const guides:Record<BoardKind,string>={morris:'Completa una línia de tres. Després de col·locar les fitxes, mou-les per crear amenaces.',c4:'Alinea quatre fitxes en horitzontal, vertical o diagonal. Vigila les columnes que permeten una victòria rival.',chess:'Protegeix el rei, desenvolupa peces i busca escac i mat.',go:'Connecta grups i protegeix les llibertats. Dos passis finalitzen la partida.',shogi:'Les peces capturades poden tornar al tauler. Vigila les promocions i protegeix el rei.',stratego:'Protegeix la bandera i dedueix els rangs rivals a partir de la informació revelada.'};
 function academy(parent:HTMLElement){
@@ -149,12 +155,12 @@ function academy(parent:HTMLElement){
  const skill=coach[coachKind]??emptySkill(),weak=focus(skill);
  p.append(el('p','status','Nivell adaptatiu '+stage(skill)+' / 5'),el('p','muted','Exercicis: '+skill.moves+' · Encerts sense ajuda: '+skill.best),el('p','muted','Atac: '+skill.attackGood+'/'+skill.attacks+' · Defensa: '+skill.defenseGood+'/'+skill.defenses),el('p','','Prioritat: '+(weak==='balanced'?'Equilibrada':weak==='attack'?'Atac':'Defensa')));
  const actions=el('div','row');
- for(const goal of ['win','defend'] as const){
-  const name=goal==='win'?'Atac':'Defensa',e=lesson(coachKind,goal);
+ for(const goal of (coachKind==='go'?['capture','capture2']:['win','defend','win2']) as Exercise['goal'][]){
+  const name=({win:'Atac',defend:'Defensa',win2:'Victòria en dues jugades',capture:'Captura',capture2:'Captura en dues jugades'})[goal],e=lesson(coachKind,goal);
   actions.append(button(name,()=>{if(e)startChallenge(e)},'',!e))
  }
  actions.append(button('Repte de les teves partides',()=>{const goal=weak==='defense'?'defend':'win';const e=missed(profile.records,coachKind,goal)??missed(profile.records,coachKind,goal==='win'?'defend':'win');if(e)startChallenge(e);else{notice='No hi ha cap error verificat en les partides recents.';render()}},'primary',!['morris','c4'].includes(coachKind)));
- p.append(actions);if(['chess','shogi'].includes(coachKind))p.append(el('p','muted','Mat en una jugada disponible. Defensa i reptes personalitzats encara en migració.'));else if(!['morris','c4'].includes(coachKind))p.append(el('p','muted','Guia disponible. Reptes verificats encara en migració.'));
+ p.append(actions);if(['chess','shogi'].includes(coachKind))p.append(el('p','muted','Mat en una jugada disponible. Defensa i reptes personalitzats encara en migració.'));else if(coachKind==='go')p.append(el('p','muted','Captures verificades; reptes personalitzats pendents.'));else if(!['morris','c4'].includes(coachKind))p.append(el('p','muted','Guia disponible. Reptes verificats encara en migració.'));
  if(notice)p.append(el('p','notice',notice));parent.append(p)
 }
 function history(parent:HTMLElement){
