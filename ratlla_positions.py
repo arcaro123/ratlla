@@ -177,7 +177,8 @@ def c4_forced_replies(g):
         replies.append((reply,wins))
     return replies or None
 
-MULTI_KINDS=("c4","morris","chess","shogi")
+MULTI_KINDS=("c4","morris","chess","shogi","stratego")
+MULTI_GOALS=("win2","capture2")
 def winning_moves(k,g,deadline):
     if time.monotonic()>deadline:raise ValueError("Anàlisi massa complexa; prova una posició més curta.")
     if g.winner or g.draw:return []
@@ -191,11 +192,40 @@ def winning_moves(k,g,deadline):
     side=g.turn;out=[]
     for m in moves(k,g):
         if time.monotonic()>deadline:raise ValueError("Anàlisi massa complexa; prova una posició més curta.")
-        h=copy.deepcopy(g);play(k,h,m)
-        if h.winner==side:out.append(m)
+        if k in ("chess","shogi"):
+            rec=g.make(m)
+            try:
+                if (k=="shogi" or g.in_check()) and not g.legal_moves():out.append(m)
+            finally:g.unmake(rec)
+        else:
+            h=copy.deepcopy(g);play(k,h,m)
+            if h.winner==side:out.append(m)
     return out
 
-def forced_replies(k,g,deadline=None):
+def go_captures(g):
+    if g.winner or g.draw:return []
+    seen=set();candidates=set()
+    for i,v in enumerate(g.board):
+        if v!=3-g.cur or i in seen:continue
+        group,libs=ac.A["go_group"](g.board,i);seen.update(group)
+        if len(libs)==1:candidates.update(libs)
+    return [i for i in sorted(candidates) if g.is_legal(i)]
+
+def forced_replies(k,g,deadline=None,goal="win2"):
+    if goal=="capture2":
+        if k!="go" or g.winner or g.draw:return None
+        deadline=time.monotonic()+1.25 if deadline is None else deadline
+        # Passing is a legal reply; checking it first cheaply rejects most non-threats.
+        h=copy.deepcopy(g);h.pass_move(h.turn)
+        wins=go_captures(h)
+        if not wins:return None
+        replies=[(None,wins)]
+        for m in moves(k,g):
+            if time.monotonic()>deadline:raise ValueError("Anàlisi massa complexa; prova una posició més curta.")
+            h=copy.deepcopy(g);play(k,h,m);wins=go_captures(h)
+            if not wins:return None
+            replies.append((m,wins))
+        return replies
     if k=="c4":return c4_forced_replies(g)
     deadline=time.monotonic()+1.25 if deadline is None else deadline
     if g.winner or g.draw:return None
@@ -216,6 +246,11 @@ def qualifies(k,g,m,goal,deadline=None):
         if k=="stratego":
             target=g.board.get(m[1]);return bool(target and st.combat(g.board[m[0]][1],target[1])>=0)
         return False
+    if goal=="capture2":
+        if k!="go":return False
+        if m in go_captures(g):return True
+        h=copy.deepcopy(g);play(k,h,m)
+        return forced_replies(k,h,deadline,"capture2") is not None
     h=copy.deepcopy(g);play(k,h,m)
     if goal=="win":return h.winner==side
     if goal=="win2":return k in MULTI_KINDS and (h.winner==side or forced_replies(k,h,deadline) is not None)
@@ -225,7 +260,7 @@ def qualifies(k,g,m,goal,deadline=None):
         return not any(qualifies(k,h,x,"win") for x in moves(k,h))
     return False
 def solutions(k,g,goal):
-    deadline=time.monotonic()+1.5 if goal=="win2" else None
+    deadline=time.monotonic()+1.5 if goal in MULTI_GOALS else None
     return [m for m in moves(k,g) if qualifies(k,g,m,goal,deadline)]
 def example(k,goal="win"):
     d=fresh(k,True);b=d["board"]
@@ -249,15 +284,23 @@ def example(k,goal="win"):
         if goal=="win2":b[3]=6;b[4]=5;b[0]=-6
         else:b[21]=6;b[22]=5;b[7]=-6
     elif k=="go":
-        b[40]=2
-        for i in (31,39,49):b[i]=1
-        goal="capture"
+        if goal=="capture2":
+            b[39]=b[41]=2
+            for i in (30,32,48,50):b[i]=1
+        else:
+            b[40]=2
+            for i in (31,39,49):b[i]=1
+            goal="capture"
     elif k=="shogi":
-        b[76]=8;b[4]=-8;b[40]=7;b[41]=-5;b[31]=-4
-        goal="capture"
+        if goal=="win2":b[20]=8;b[2]=5;b[3]=7;b[0]=-8
+        else:
+            b[76]=8;b[4]=-8;b[40]=7;b[41]=-5;b[31]=-4
+            goal="capture"
     else:
-        b[95]=1;b[34]=1+2;b[37]=-1;b[13]=-3
-        goal="win"
+        if goal=="win2":b[95]=1;b[21]=11;b[1]=-1;b[89]=-3
+        else:
+            b[95]=1;b[34]=1+2;b[37]=-1;b[13]=-3
+            goal="win"
     g=build(d);sol=solutions(k,g,goal)
     require(bool(sol),"No s'ha pogut generar un repte verificat.")
     return d,goal,sol
