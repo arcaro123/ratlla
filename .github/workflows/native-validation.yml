@@ -1,0 +1,29 @@
+name: RATLLA native validation
+on:
+  push:
+    branches:
+      - migracio-typescript-20261216
+    paths:
+      - 'native/**'
+      - '.github/workflows/native-validation.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: native
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund
+      - run: npm test
+      - run: npm run build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ratlla-native-preview
+          path: native/dist
