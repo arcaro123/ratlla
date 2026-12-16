@@ -1,5 +1,6 @@
 import './style.css';
 import {renderMines,stopMines} from './mines-ui.js';
+import {renderDino,stopDino} from './dino-ui.js';
 import {Game} from './engine.js';
 import {board,hand} from './board.js';
 import {el,button} from './dom.js';
@@ -19,7 +20,7 @@ let worker:Worker|null=null;
 let saveWarning=false;
 function persist(){saveWarning=!save(profile)}
 function cancel(){request++;worker?.terminate();worker=null;busy=false}
-function navigate(page:string){stopMines();cancel();screen=page;notice='';render()}
+function navigate(page:string){stopMines();stopDino();cancel();screen=page;notice='';render()}
 function start(k:BoardKind,m:GameRecord['mode'],d:Difficulty){
  cancel();challenge=null;kind=k;mode=k==='stratego'?'bot':m;difficulty=d;game=new Game(k,mode,d);source=null;hint=undefined;notice='';recorded=false;screen='Partida';render();
 }
@@ -87,10 +88,10 @@ function library(parent:HTMLElement){
  const cards=el('div','grid');
  const glyph:Record<BoardKind,string>={morris:'● ─ ●',c4:'● ● ● ●',chess:'♞',go:'◉',shogi:'王',stratego:'⚑'};
  for(const k of KINDS){const c=button('',()=>{kind=k;if(k==='stratego')mode='bot';navigate('Preparació')},'game-card');const visual=el('div','game-symbol',glyph[k]);const label=el('div','card-label');label.append(el('strong','',LABELS[k]),el('small','','Jugar o practicar'));c.append(visual,label);cards.append(c)}parent.append(cards);
- const arcade=el('section','panel');arcade.append(el('h2','','Arcade'),button('Buscamines · Rescat',()=>navigate('Buscamines'),'primary'));parent.append(arcade);
+ const arcade=el('section','panel');arcade.append(el('h2','','Arcade'),button('Buscamines · Rescat',()=>navigate('Buscamines'),'primary'),button('Dino Run · Expedició',()=>navigate('Dino Run')));parent.append(arcade);
  const panel=el('section','panel');panel.append(el('h2','','Altres jocs i serveis'),el('p','muted','Les funcions encara no migrades es mantenen disponibles a la versió clàssica.'));
  const links=el('div','row');for(const [title,url] of [['Catan','https://arcaro123.github.io/CORONA-CEGA/catan.html'],['Kronos','https://arcaro123.github.io/CORONA-CEGA/'],['L’Illa Prohibida','https://arcaro123.github.io/ratlla/illa-prohibida/'],['La Selva Prohibida','https://arcaro123.github.io/ratlla/selva-prohibida/']]){const a=el('a','link',title);a.href=url;links.append(a)}panel.append(links);
- const legacy=el('a','link','Obrir RATLLA clàssic · Dino Run');legacy.href='https://arcaro123.github.io/ratlla/';panel.append(legacy);parent.append(panel)
+ const legacy=el('a','link','Obrir RATLLA clàssic');legacy.href='https://arcaro123.github.io/ratlla/';panel.append(legacy);parent.append(panel)
 }
 function setup(parent:HTMLElement){
  heading(parent,LABELS[kind],'Configura la partida');const panel=el('section','panel');
@@ -183,7 +184,7 @@ function render(){
  if(game&&screen!=='Partida')nav.append(button('Partida actual',()=>{navigate('Partida');maybeBot()}));
  if(!game&&profile.saved)nav.append(button('Reprendre partida',()=>{try{cancel();challenge=null;game=Game.restore(profile.saved!);kind=game.record.kind;mode=game.record.mode;difficulty=game.record.difficulty;recorded=game.record.finished;source=null;hint=undefined;navigate('Partida');maybeBot()}catch{notice='No s’ha pogut recuperar la partida.';render()}}));
  sidebar.append(nav,el('div','footer','Migració · versió de desenvolupament'));
- switch(screen){case 'Preparació':setup(parent);break;case 'Formació':setupFormation(parent);break;case 'Partida':match(parent);break;case 'Buscamines':heading(parent,'Buscamines','Rescat · sis modalitats');renderMines(parent,()=>navigate('Biblioteca'),points=>{profile.points+=points;persist()});break;case 'Acadèmia':academy(parent);break;case 'Historial':history(parent);break;case 'Repetició':playback(parent);break;case 'Estadístiques':statistics(parent);break;case 'Configuració':settings(parent);break;default:library(parent)}
+ switch(screen){case 'Preparació':setup(parent);break;case 'Formació':setupFormation(parent);break;case 'Partida':match(parent);break;case 'Dino Run':heading(parent,'Dino Run','Expedició · arcade');renderDino(parent,()=>navigate('Biblioteca'),points=>{profile.points+=points;persist()});break;case 'Buscamines':heading(parent,'Buscamines','Rescat · sis modalitats');renderMines(parent,()=>navigate('Biblioteca'),points=>{profile.points+=points;persist()});break;case 'Acadèmia':academy(parent);break;case 'Historial':history(parent);break;case 'Repetició':playback(parent);break;case 'Estadístiques':statistics(parent);break;case 'Configuració':settings(parent);break;default:library(parent)}
  if(saveWarning)parent.prepend(el('p','notice','El navegador no ha pogut desar els canvis.'));
  layout.append(sidebar,parent);root.append(layout)
 }
