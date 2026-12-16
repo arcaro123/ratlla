@@ -810,7 +810,7 @@ def install(namespace):
             if getattr(app,"_ac_coach_open",False):draw_coach(app)
             else:btn(painter(),COACH,"Entrenador",A["mouse_pos"](),True,True)
     def update(app):
-        if app.state in editor.STATES:return
+        if app.state in editor.STATES:return editor.update(app)
         progress()
         if app.state in STATES:return update_replay(app)
         if app.state in ("academy_coach","academy_training","academy_report"):
