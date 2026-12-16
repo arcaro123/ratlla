@@ -42,6 +42,7 @@ jobs:
             rm "$file"
           done < <(find "$stage/assets" -type f -iname '*.wav' -print0)
           sed -i 's/\.wav/\.ogg/g' "$stage/ratlla_audio.py"
+          python tools/optimize_web_assets.py "$stage/assets" "$RUNNER_TEMP/ratlla-assets.json"
           python -m py_compile "$stage"/*.py
           find "$stage" -type d -name __pycache__ -prune -exec rm -rf {} +
       - name: Prova les activitats i l'entrenador
@@ -79,20 +80,27 @@ jobs:
           RATLLA_VERIFIED: ${{ runner.temp }}/ratlla-verified.png
           RATLLA_VERIFIED_SUCCESS: ${{ runner.temp }}/ratlla-verified-success.png
           RATLLA_WIN2: ${{ runner.temp }}/ratlla-win2.png
+          RATLLA_WIN2_MORRIS: ${{ runner.temp }}/ratlla-win2-morris.png
+          RATLLA_WIN2_CHESS: ${{ runner.temp }}/ratlla-win2-chess.png
+          RATLLA_PERF_1440: ${{ runner.temp }}/ratlla-perf-desktop.png
+          RATLLA_PERF_390: ${{ runner.temp }}/ratlla-perf-portrait.png
+          RATLLA_PERF_844: ${{ runner.temp }}/ratlla-perf-landscape.png
+          RATLLA_PERF_REPORT: ${{ runner.temp }}/ratlla-performance.json
           RATLLA_PERSONAL_CHALLENGE: ${{ runner.temp }}/ratlla-personal-challenge.png
         run: |
-          cp tests/test_lobby.py tests/test_competitions.py tests/test_positions.py tests/export_online_parity.py "$RUNNER_TEMP/ratlla/"
+          cp tests/test_lobby.py tests/test_competitions.py tests/test_positions.py tests/test_performance.py tests/export_online_parity.py "$RUNNER_TEMP/ratlla/"
           cd "$RUNNER_TEMP/ratlla"
           python test_lobby.py
           python test_competitions.py
           python test_positions.py
+          python test_performance.py
           python export_online_parity.py "$RUNNER_TEMP/ratlla-parity.json"
-          rm test_lobby.py test_competitions.py test_positions.py export_online_parity.py
+          rm test_lobby.py test_competitions.py test_positions.py test_performance.py export_online_parity.py
           find . -type d -name __pycache__ -prune -exec rm -rf {} +
       - uses: actions/checkout@v4
         with:
           repository: arcaro123/CORONA-CEGA
-          ref: a988e6df10dd8cc9e0cb293bbeafc755e5fec6a7
+          ref: af3514183293fbffb9b51fdbf23f277bf78d4ee4
           path: .ratlla-test-server
       - name: Validate HTTP rooms and exact client/server parity
         run: |
@@ -123,6 +131,13 @@ jobs:
             ${{ runner.temp }}/ratlla-verified.png
             ${{ runner.temp }}/ratlla-verified-success.png
             ${{ runner.temp }}/ratlla-win2.png
+            ${{ runner.temp }}/ratlla-win2-morris.png
+            ${{ runner.temp }}/ratlla-win2-chess.png
+            ${{ runner.temp }}/ratlla-perf-desktop.png
+            ${{ runner.temp }}/ratlla-perf-portrait.png
+            ${{ runner.temp }}/ratlla-perf-landscape.png
+            ${{ runner.temp }}/ratlla-performance.json
+            ${{ runner.temp }}/ratlla-assets.json
             ${{ runner.temp }}/ratlla-personal-challenge.png
           if-no-files-found: error
       - name: Build with Pygbag
