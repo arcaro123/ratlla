@@ -8,6 +8,8 @@ NAV_RECTS = {k: rects()[k] for k, _ in NAV}
 NAV_RECTS['stats'] = rects()['stats']
 _surface = None
 _painter = None
+_draw_key = None
+_scaled = None
 
 
 def layout(display_size, logical):
@@ -41,13 +43,18 @@ def active_key(app):
 
 
 def draw(pg, display, rect, app):
-    global _surface, _painter
+    global _surface, _painter, _draw_key, _scaled
     if _surface is None:
         _surface = pg.Surface((WIDTH, HEIGHT))
         _painter = PygamePainter(pg, _surface)
     p = _painter
     mouse = side_pos(rect, pg.mouse.get_pos())
     active = active_key(app)
+    hover_key=next((key for key,r in NAV_RECTS.items() if contains(r,mouse)),None)
+    key=(active,hover_key,bool(getattr(app,'_sidebar_pending',None)))
+    if key==_draw_key and _scaled is not None and _scaled.get_size()==rect[2:]:
+        display.blit(_scaled,rect[:2]);return
+    _draw_key=key
     p.rect((0, 0, WIDTH, HEIGHT), SIDE)
     p.line((WIDTH - 1, 0), (WIDTH - 1, HEIGHT), LINE)
     logo(p)
@@ -77,8 +84,8 @@ def draw(pg, display, rect, app):
     p.text('Estadístiques', 57, 738, 15, IVORY, 'bold', maxw=145)
     p.text('El teu progrés', 57, 759, 11, MUTED)
     p.text('RATLLA / 01', 24, 822, 10, DIM, 'bold')
-    display.blit(_surface if rect[2:] == (WIDTH, HEIGHT) else
-                 pg.transform.smoothscale(_surface, rect[2:]), rect[:2])
+    _scaled=_surface if rect[2:] == (WIDTH, HEIGHT) else pg.transform.smoothscale(_surface,rect[2:])
+    display.blit(_scaled,rect[:2])
 
 
 def navigate(app, key):
