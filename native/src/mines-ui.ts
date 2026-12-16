@@ -2,7 +2,7 @@ import {MinesRun,MINE_LEVELS,type MineLevel} from './mines.js';
 import {el,button} from './dom.js';
 let game=new MinesRun(),flagMode=false,credited=false,timer:number|undefined;
 export function stopMines(){if(timer!==undefined)window.clearInterval(timer);timer=undefined}
-export function renderMines(parent:HTMLElement,back:()=>void,onWin:(points:number)=>void){
+export function renderMines(parent:HTMLElement,back:()=>void,onWin:(points:number,level:MineLevel)=>void){
  stopMines();
  const panel=el('section','panel'),row=el('div','row'),hud=el('p','muted'),message=el('p','notice'),grid=el('div','mine-grid'),controls=el('div','row');
  message.setAttribute('aria-live','polite');grid.setAttribute('role','group');grid.setAttribute('aria-label','Tauler de Buscamines');
@@ -19,7 +19,7 @@ export function renderMines(parent:HTMLElement,back:()=>void,onWin:(points:numbe
   }
   hud.textContent='Banderes: '+game.flags.size+'/'+game.total+' · '+Math.floor(game.seconds)+' s · '+game.moveCount+' moviments';
   message.textContent=game.notice+(game.level==='mine_treasure'?' · Gemmes: '+game.collected.size+'/5'+(game.radar()===null?'':' · Radar: '+game.radar()):game.level==='mine_classic'?'':' · Robots: '+game.rescued.size+'/3'+(game.shield?' · Escut actiu':''));
-  if(game.winner==='win'&&!credited){credited=true;onWin(game.reward)}
+  if(game.winner==='win'&&!credited){credited=true;onWin(game.reward,game.level)}
  }
  function action(i:number,flag:boolean){if(flag)game.flag(i);else game.reveal(i);refresh();(grid.children[i] as HTMLElement|undefined)?.focus()}
  function reset(level:MineLevel){game=new MinesRun(level);credited=false;flagMode=false;refreshModes();refresh()}
