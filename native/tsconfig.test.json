@@ -13,6 +13,7 @@
     "src/ai.ts",
     "src/coach.ts",
     "src/mines.ts",
-    "src/dino.ts"
+    "src/dino.ts",
+    "src/editor.ts"
   ]
 }
