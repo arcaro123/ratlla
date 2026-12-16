@@ -2,6 +2,7 @@
 import json
 import time
 import ratlla_home as home
+from ratlla_ui import screen, game_card, participant, code_panel
 import ratlla_secondary as secondary
 import ratlla_academy as ac
 import ratlla_stratego as st
@@ -309,7 +310,7 @@ def draw(app):
     if app.state=="ratlla_hub":draw_hub(app,p,mouse);return
     k=app._on_kind
     if app.state=="ratlla_lobby":
-        ac.base(p,"Juga en línia",home.TITLES[k]+" · Sala privada")
+        screen(p,"Juga en línia",home.TITLES[k]+" · Sala privada")
         state=app._on_state or {}
         if app._on_token and state.get("lobby") and not state.get("started"):
             draw_room(app,p,mouse,state);return
@@ -362,7 +363,7 @@ def draw(app):
         draw_leave(app,p,mouse)
         return
     g=app._ac_board
-    ac.base(p,home.TITLES[k]+" · En línia","Sala "+app._on_code+" · Partida amistosa")
+    screen(p,home.TITLES[k]+" · En línia","Sala "+app._on_code+" · Partida amistosa")
     ac.board(p,k,g,*ac.ROUND_BOARD)
     ac.panel(p,(458,133,218,429),home.SIDE,home.GOLD)
     human=g.turn==my_side(k,app._on_side)
@@ -410,9 +411,12 @@ def process(app,events):
                     for ch,r in zip(HEX,CODE_KEYS):
                         if home.contains(r,e.pos):code_key(app,ch);break
             continue
-        if e.type==pg.KEYDOWN and e.key in (pg.K_ESCAPE,pg.K_m):confirm_leave(app);return
+        if e.type==pg.KEYDOWN and e.key in (pg.K_ESCAPE,pg.K_m):
+            if getattr(app,"_on_choose_game",False):app._on_choose_game=False;return
+            confirm_leave(app);return
         if e.type!=pg.MOUSEBUTTONDOWN or e.button!=1:continue
         pos=e.pos
+        if getattr(app,"_on_choose_game",False):room_click(app,pos,app._on_state or {});return
         if home.contains(BACK,pos):confirm_leave(app);return
         if rematch_available(app) and home.contains(REMATCH,pos) and not app._on_pending:
             if not app._on_state.get("rematch",[False,False])[app._on_side]:request(app,"rematch")
@@ -424,7 +428,7 @@ def process(app,events):
                     room_click(app,pos,state);return
                 if home.contains(COPY,pos):N["js"].window.ratllaCopyInvite(app._on_kind,app._on_code);return
                 continue
-            if home.contains(RESUME,pos) and not app._on_pending and app._on_health=="ready" and getattr(app,"_on_resume",None):resume_room(app);return
+            if home.contains(RESUME,pos) and not app._on_pending and app._on_health=="ready" and getattr(app,"_on_resume",None) and app._on_resume["kind"]==k:resume_room(app);return
             if home.contains(INPUT,pos):open_code(app);return
             if app._on_pending:continue
             if home.contains(CHECK,pos) and app._on_health=="error":
@@ -465,17 +469,21 @@ def process(app,events):
 
 def draw_hub(app,p,mouse):
     from ratlla_ui import section, button, status
-    ac.base(p,"Jugar en línia","Vestíbul privat · Tria un joc o entra amb un codi")
+    screen(p,"Jugar en línia","Vestíbul privat · Tria un joc o entra amb un codi")
+    p.text("CREA UNA PARTIDA",24,119,13,home.GOLD,"bold")
+    p.text("6 jocs disponibles",676,119,13,home.MUTED,align="right")
     for k,r in zip(KINDS,HUB_GAMES):
-        button(p,r,home.TITLES[k],mouse,N["HAS_JS"])
+        game_card(p,r,k,mouse,N["HAS_JS"])
     section(p,(24,365,652,60),"Àlies de jugador")
     p.text(app._on_name or "Clica per escriure",36,391,18,home.IVORY,maxw=625)
     if app._on_name_edit:p.text("Escriu i prem Retorn",660,390,12,home.GOLD,align="right")
     button(p,HUB_JOIN,"Entrar amb codi",mouse,N["HAS_JS"],True)
     button(p,HUB_RESUME,"Recuperar sala",mouse,bool(app._on_resume) and N["HAS_JS"])
     section(p,(24,505,652,134),"Competicions i invitacions")
-    p.text("Tornejos privats · bloc 2",36,540,18,home.MUTED)
-    p.text("Mode espectador · bloc 2",36,572,18,home.MUTED)
+    p.text("Tornejos privats",36,540,17,home.IVORY,"bold")
+    p.text("En desenvolupament",664,543,13,home.MUTED,align="right")
+    p.text("Mode espectador",36,572,17,home.IVORY,"bold")
+    p.text("En desenvolupament",664,575,13,home.MUTED,align="right")
     p.text("Invitació: obre l'enllaç privat o introdueix el codi.",36,606,15,home.IVORY,maxw=620)
     status(p,"Disponible al navegador" if N["HAS_JS"] else "El multijugador necessita la versió web.",36,653)
     button(p,BACK,"Biblioteca",mouse)
@@ -506,12 +514,10 @@ def process_hub(app,events):
 
 def draw_room(app,p,mouse,state):
     from ratlla_ui import section, button, status
-    p.text("CODI PRIVAT",350,133,14,home.GOLD,"bold",align="center")
-    p.text(state["code"],350,156,46,home.IVORY,"bold",align="center")
+    code_panel(p,(24,123,652,97),state["code"])
     for i in range(2):
-        section(p,(24+i*330,235,322,138),state["names"][i] if i==0 or state["joined"] else "Plaça lliure")
-        status(p,("Connectat" if state["online"][i] else "Desconnectat") if i==0 or state["joined"] else "Esperant rival",36+i*330,274)
-        p.text("Preparat" if state["consent"][i] else "Pendent de confirmar",36+i*330,307,18,home.IVORY,maxw=295)
+        occupied=i==0 or state["joined"]
+        participant(p,(24+i*330,235,322,138),state["names"][i] if occupied else "Plaça lliure",state["online"][i],state["consent"][i],mine=i==app._on_side,occupied=occupied)
     enabled=not app._on_pending and not state.get("closed")
     button(p,ROOM_COPY,"Copia enllaç d’invitació",mouse,enabled,True)
     button(p,ROOM_READY,"No estic preparat" if state["consent"][app._on_side] else "Estic preparat",mouse,enabled and not state["proposal"])
@@ -527,7 +533,7 @@ def draw_room(app,p,mouse,state):
     if getattr(app,"_on_choose_game",False) and not state["proposal"]:
         from ratlla_ui import shade
         shade(N["pygame"],p);section(p,(12,116,676,410),"Tria el nou joc")
-        for k,r in zip(KINDS,HUB_GAMES):button(p,r,home.TITLES[k],mouse,k!=app._on_kind)
+        for k,r in zip(KINDS,HUB_GAMES):game_card(p,r,k,mouse,k!=app._on_kind)
         button(p,(24,399,652,42),"Cancel·la",mouse)
     draw_leave(app,p,mouse)
 
