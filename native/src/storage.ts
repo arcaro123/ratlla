@@ -2,6 +2,7 @@ import {economy,type Economy} from './economy.js';
 import {parseLegacy,mergeLegacy,type LegacySummary} from './legacy.js';
 import {KINDS,type GameRecord} from './types.js';
 import {Game} from './engine.js';
+import {convertClassicSlot} from './legacy-games.js';
 const KEY='ratlla_native_v1',OLD='jocs_de_taula_save_v1';
 export interface Profile extends Economy {records:GameRecord[];saved:GameRecord|null;sound:boolean;motion:boolean;volume:number;legacyPoints:number|null;coachUnlocked:boolean;legacyImported:boolean;legacySlots:unknown[];legacyLocalGames:number;slots:(GameRecord|null)[];settled:string[]}
 function read(key:string):unknown{try{return JSON.parse(localStorage.getItem(key)??'null')}catch{return null}}
@@ -24,6 +25,7 @@ export function save(p:Profile):boolean{try{localStorage.setItem(KEY,JSON.string
 export function importClassic(p:Profile,old:LegacySummary):boolean{
  if(p.legacyImported)return false;mergeLegacy(p,old.economy);p.legacyImported=true;p.legacySlots=structuredClone(old.slots);p.legacyLocalGames=old.localGames;p.sound=old.sound;p.motion=old.motion;p.volume=old.volume;return true
 }
+export function recoverClassicSlot(p:Profile,index:number):boolean{if(!Number.isInteger(index)||index<0||index>=10||!p.legacySlots[index])return false;const record=convertClassicSlot(p.legacySlots[index],index);if(!record||p.settled.includes(id(record))||p.slots.some(s=>s&&id(s)===id(record)))return false;const target=p.slots[index]===null?index:p.slots.findIndex(s=>s===null);if(target<0||!storeSlot(p,target,record))return false;p.legacySlots[index]=null;return true}
 export function storeSlot(p:Profile,index:number,r:GameRecord):boolean{if(!Number.isInteger(index)||index<0||index>=10)return false;const valid=validRecord(r,false);if(!valid||p.settled.includes(id(valid)))return false;p.slots[index]=structuredClone(valid);return true}
 export function settle(p:Profile,r:GameRecord):boolean{
  const key=id(r);if(p.settled.includes(key))return false;p.settled.push(key);
