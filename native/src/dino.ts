@@ -64,7 +64,7 @@ export class DinoRun{
  for(const h of this.hazards){if(h.warn>0){h.warn--;continue}if(h.lane)h.vx=-this.speed;h.x+=h.vx;
  if(h.kind==='orb')h.y=GROUND-h.h-Math.abs(Math.sin(this.frames*.12))*7;
  if(!h.passed&&!this.invuln&&overlaps(hitbox,{x:h.x+2.5,y:h.y+2.5,w:h.w-5,h:h.h-5})){
- if(this.shield){this.shield=false;this.invuln=75;this.combo=0;h.passed=true;h.x=-1000;this.notice='Escut utilitzat!';continue}
+ if(this.shield){this.shield=false;this.invuln=75;this.combo=0;h.passed=true;h.x=-1000;h.vx=-this.speed;this.notice='Escut utilitzat!';continue}
  this.finished=true;this.hit=h.kind;this.notice='Cursa finalitzada';break}
  if(!h.passed&&(h.vx<0?h.x+h.w<X-16:h.x>X+72)){h.passed=true;this.cleared++}}
  this.hazards=this.hazards.filter(h=>h.vx<0?h.x+h.w>-35:h.x<W+35);
