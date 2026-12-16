@@ -154,7 +154,7 @@ function academy(parent:HTMLElement){
   actions.append(button(name,()=>{if(e)startChallenge(e)},'',!e))
  }
  actions.append(button('Repte de les teves partides',()=>{const goal=weak==='defense'?'defend':'win';const e=missed(profile.records,coachKind,goal)??missed(profile.records,coachKind,goal==='win'?'defend':'win');if(e)startChallenge(e);else{notice='No hi ha cap error verificat en les partides recents.';render()}},'primary',!['morris','c4'].includes(coachKind)));
- p.append(actions);if(!['morris','c4'].includes(coachKind))p.append(el('p','muted','Guia disponible. Reptes verificats encara en migració.'));
+ p.append(actions);if(['chess','shogi'].includes(coachKind))p.append(el('p','muted','Mat en una jugada disponible. Defensa i reptes personalitzats encara en migració.'));else if(!['morris','c4'].includes(coachKind))p.append(el('p','muted','Guia disponible. Reptes verificats encara en migració.'));
  if(notice)p.append(el('p','notice',notice));parent.append(p)
 }
 function history(parent:HTMLElement){
