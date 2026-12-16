@@ -77,6 +77,8 @@ jobs:
           RATLLA_EDITOR_STRATEGO: ${{ runner.temp }}/ratlla-editor-stratego.png
           RATLLA_VERIFIED: ${{ runner.temp }}/ratlla-verified.png
           RATLLA_VERIFIED_SUCCESS: ${{ runner.temp }}/ratlla-verified-success.png
+          RATLLA_WIN2: ${{ runner.temp }}/ratlla-win2.png
+          RATLLA_PERSONAL_CHALLENGE: ${{ runner.temp }}/ratlla-personal-challenge.png
         run: |
           cp tests/test_lobby.py tests/test_competitions.py tests/test_positions.py tests/export_online_parity.py "$RUNNER_TEMP/ratlla/"
           cd "$RUNNER_TEMP/ratlla"
@@ -118,6 +120,8 @@ jobs:
             ${{ runner.temp }}/ratlla-editor-stratego.png
             ${{ runner.temp }}/ratlla-verified.png
             ${{ runner.temp }}/ratlla-verified-success.png
+            ${{ runner.temp }}/ratlla-win2.png
+            ${{ runner.temp }}/ratlla-personal-challenge.png
           if-no-files-found: error
       - name: Build with Pygbag
         run: |
