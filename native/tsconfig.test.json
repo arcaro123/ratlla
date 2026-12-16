@@ -16,6 +16,8 @@
     "src/dino.ts",
     "src/editor.ts",
     "src/online.ts",
-    "src/tournaments.ts"
+    "src/tournaments.ts",
+    "src/economy.ts",
+    "src/catalog.ts"
   ]
 }
