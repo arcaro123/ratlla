@@ -20,7 +20,7 @@ export function renderOnline(parent:HTMLElement,back:()=>void){
  function receive(r:Reply){if(!r.state)return;const s=r.state;
   if(!KINDS.includes(s.kind))throw Error('Joc desconegut.');
   if(r.token&&s.code)session={kind:s.kind,code:s.code,token:r.token};
-  if(session){session.kind=s.kind;saveSession(session)}
+  if(session&&!spectator){session.kind=s.kind;saveSession(session)}
   const key=JSON.stringify(s);if(key!==lastKey){const reset=!state||s.epoch!==state.epoch||s.kind!==state.kind||s.revision!==state.revision||s.side!==state.side;
    if(reset)source=null;state=s;lastKey=key;render()
   }
@@ -29,14 +29,14 @@ export function renderOnline(parent:HTMLElement,back:()=>void){
   if(busy||!alive)return;
   busy=true;if(!silent)error='';showStatus();
   try{const base=session?{...session,epoch:state?.epoch}:{kind};
-   const r=await call(action,{...base,...extra},ctl.signal);if(!alive)return;
+   const r=await call(action,{...base,...extra},ctl.signal);if(!alive)return;busy=false;
    if(action==='health'){health=r.ok&&r.protocol===1?'Servidor connectat':'Protocol no disponible';if(!r.ok||r.protocol!==1)throw Error('Protocol no disponible')}
    else if(action==='leave'){session=null;saveSession(null);state=null;lastKey='';formation=null;source=null}
    else receive(r);
    error='';health='Servidor connectat';if(!silent||action==='leave')render()
-  }catch(e){if(!alive)return;error=describe(e);
+  }catch(e){if(!alive)return;error=describe(e);busy=false;
    if(action==='state'&&e instanceof NetError&&[403,404].includes(e.status)){session=null;saveSession(null);state=null;lastKey='';render()}
-   if(action==='spectator_state'&&e instanceof NetError&&e.status===404){spectator='';state=null;lastKey='';render()}
+   if(action==='spectator_state'&&(!state||e instanceof NetError&&e.status===404)){spectator='';state=null;lastKey='';render()}
   }finally{busy=false;if(alive){showStatus();if(!silent)render()}}
  }
  async function enter(action:'create'|'join'){
