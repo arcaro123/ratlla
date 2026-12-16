@@ -58,7 +58,10 @@ old=copy.deepcopy(app._ed_draft);app._ed_piece=0;ed.edit_cell(app,52)
 assert app._ed_draft["board"][52]==0;ed.undo(app);assert app._ed_draft==old;ed.undo(app,True);assert app._ed_draft["board"][52]==0
 ed.open_editor(app,"shogi");capture(app,"RATLLA_EDITOR_SHOGI")
 ed.open_editor(app,"stratego");capture(app,"RATLLA_EDITOR_STRATEGO")
-ed.open_editor(app,"c4");ed.example(app);assert app.state=="academy_verified"
+ed.open_editor(app,"c4");click(app,ed.EXAMPLE);assert app._ed_examples
+capture(app,"RATLLA_PUZZLE_MENU")
+click(app,ed.EX_CANCEL);assert not app._ed_examples
+click(app,ed.EXAMPLE);click(app,ed.EX_BASIC);assert app.state=="academy_verified" and app._ed_goal=="win"
 capture(app,"RATLLA_VERIFIED")
 ed.submit(app,4);assert app._ed_result is True
 ed.restart(app);ed.submit(app,0);assert app._ed_result is True
