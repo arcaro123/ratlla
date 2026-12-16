@@ -104,7 +104,10 @@ def start_practice(app,challenge=False):
     app._ac_kind=app._ed_draft["kind"];app._ac_board=g;app._ed_initial=copy.deepcopy(app._ed_draft)
     app._ed_msg="";app._ed_result=None;app._ed_history=[];app._ed_options=False;app._ed_hint=0;app._ed_bot_mode=False;app.state="academy_verified" if challenge else "academy_custom";refresh(app)
     app._ed_step=1
-    if challenge and app._ed_goal=="win2":app._ed_solution=pos.solutions(app._ac_kind,g,"win2")
+    if challenge and app._ed_goal=="win2":
+        if getattr(app,"_ed_proof_position",None)!=app._ed_initial:
+            app._ed_proof_position=copy.deepcopy(app._ed_initial);app._ed_first_solutions=list(app._ed_solution)
+        app._ed_solution=list(app._ed_first_solutions)
 def start_bot(app):
     start_practice(app)
     if app.state!="academy_custom":return
@@ -130,7 +133,8 @@ def own_challenge(app):
         d=pos.clean(app._ed_draft);g=pos.build(d);k=d["kind"]
         for goal in GOAL_KEYS:
             if goal=="capture" and k not in ("go","chess","shogi","stratego"):continue
-            if goal in ("defend","win2") and k!="c4":continue
+            if goal=="defend" and k!="c4":continue
+            if goal=="win2" and k not in pos.MULTI_KINDS:continue
             if goal=="defend":
                 enemy=copy.deepcopy(g);enemy.turn=3-enemy.turn
                 if not pos.solutions(k,enemy,"win"):continue
@@ -162,8 +166,9 @@ def example(app,archive=False):
             d,goal,solutions=pos.archive_challenge(items[-1])
         else:
             index=getattr(app,"_ed_example_index",0)
-            d,goal,solutions=pos.example(k,("win","defend","win2")[index%3] if k=="c4" else "win")
-            if k=="c4":app._ed_example_index=index+1
+            goals=("win","defend","win2") if k=="c4" else ("win","win2") if k in ("morris","chess") else ("win",)
+            d,goal,solutions=pos.example(k,goals[index%len(goals)])
+            app._ed_example_index=index+1
         app._ed_draft=d;app._ed_goal=goal;app._ed_solution=solutions;app._ed_source="Partida de l’historial" if archive else "Repte verificat"
         start_practice(app,True)
     except (ValueError,TypeError,KeyError,AttributeError,IndexError) as e:app._ed_msg=str(e)
@@ -177,10 +182,11 @@ def submit(app,m,bot=False):
         app._ed_msg="Correcte: compleix l’objectiu!" if good else "No compleix l’objectiu. Torna-ho a provar."
     app._ed_history.append(copy.deepcopy(g));del app._ed_history[:-60];pos.play(k,g,m);refresh(app);app._ed_due=time.monotonic()+.35
     if app.state=="academy_verified" and app._ed_goal=="win2" and good and app._ed_step==1 and not g.winner:
-        replies=pos.c4_forced_replies(g)
+        try:replies=pos.forced_replies(k,g)
+        except ValueError:replies=None
         if not replies:
             app._ed_result=False;app._ed_msg="No s’ha pogut verificar la continuació.";return
-        reply,wins=min(replies,key=lambda item:(len(item[1]),abs(item[0]-3),item[0]))
+        reply,wins=min(replies,key=lambda item:(len(item[1]),abs(item[0]-3) if k=="c4" else 0))
         pos.play(k,g,reply);refresh(app)
         app._ed_step=2;app._ed_solution=wins;app._ed_result=None;app._ed_hint=0
         app._ed_msg="El rival ha respost. Troba ara la victòria!"
