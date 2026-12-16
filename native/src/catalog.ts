@@ -1035,3 +1035,283 @@ export const CATALOG:Cosmetic[]=[
 ];
 export const DEFAULTS:Record<CosmeticTab,string>={backgrounds:'auto',boards:'classic',pieces:'classic',marks:'orange',fx:'none'};
 export const EXTRAS=[{id:'hints',name:'Pack de pistes',price:120,field:'hints',amount:3},{id:'hints_xl',name:'Pistes XL',price:350,field:'hints',amount:10},{id:'undos',name:'Pack de desfer',price:40,field:'undos',amount:5},{id:'undos_xl',name:'Desfer XL',price:100,field:'undos',amount:15},{id:'double',name:'Multiplicador x2',price:250,field:'double',amount:3},{id:'double_xl',name:'Multiplicador XL',price:700,field:'double',amount:10}] as const;
+
+export interface Pack {id:string;name:string;discount:number;items:[CosmeticTab,string][]}
+export const PACKS:Pack[]=[
+ {
+  "id": "natura",
+  "name": "Pack Natura",
+  "discount": 0.25,
+  "items": [
+   [
+    "boards",
+    "forest"
+   ],
+   [
+    "pieces",
+    "wood"
+   ],
+   [
+    "marks",
+    "lime"
+   ],
+   [
+    "fx",
+    "bubbles"
+   ]
+  ]
+ },
+ {
+  "id": "arcade",
+  "name": "Pack Arcade",
+  "discount": 0.3,
+  "items": [
+   [
+    "boards",
+    "cherry"
+   ],
+   [
+    "pieces",
+    "neon"
+   ],
+   [
+    "marks",
+    "cyan"
+   ],
+   [
+    "fx",
+    "confetti"
+   ]
+  ]
+ },
+ {
+  "id": "reial",
+  "name": "Pack Reial",
+  "discount": 0.25,
+  "items": [
+   [
+    "boards",
+    "lavender"
+   ],
+   [
+    "pieces",
+    "gold"
+   ],
+   [
+    "marks",
+    "magenta"
+   ],
+   [
+    "fx",
+    "stars"
+   ]
+  ]
+ },
+ {
+  "id": "hivern",
+  "name": "Pack Hivern",
+  "discount": 0.25,
+  "items": [
+   [
+    "boards",
+    "ice"
+   ],
+   [
+    "pieces",
+    "royal"
+   ],
+   [
+    "marks",
+    "blue"
+   ],
+   [
+    "fx",
+    "snow"
+   ]
+  ]
+ },
+ {
+  "id": "dolc",
+  "name": "Pack Caramel",
+  "discount": 0.25,
+  "items": [
+   [
+    "boards",
+    "peach"
+   ],
+   [
+    "pieces",
+    "candy"
+   ],
+   [
+    "marks",
+    "pink"
+   ],
+   [
+    "fx",
+    "petals"
+   ]
+  ]
+ },
+ {
+  "id": "atelier",
+  "name": "Pack Atelier",
+  "discount": 0.25,
+  "items": [
+   [
+    "boards",
+    "walnut"
+   ],
+   [
+    "pieces",
+    "bronze"
+   ],
+   [
+    "marks",
+    "rune"
+   ],
+   [
+    "fx",
+    "sparks"
+   ]
+  ]
+ },
+ {
+  "id": "imperial",
+  "name": "Imperial",
+  "discount": 0,
+  "items": [
+   [
+    "boards",
+    "marble_stone"
+   ],
+   [
+    "pieces",
+    "gold"
+   ],
+   [
+    "marks",
+    "gold"
+   ],
+   [
+    "fx",
+    "coins"
+   ]
+  ]
+ },
+ {
+  "id": "obsidiana",
+  "name": "Obsidiana",
+  "discount": 0,
+  "items": [
+   [
+    "boards",
+    "obsidian"
+   ],
+   [
+    "pieces",
+    "shadow"
+   ],
+   [
+    "marks",
+    "rune"
+   ],
+   [
+    "fx",
+    "stars"
+   ]
+  ]
+ },
+ {
+  "id": "kyoto",
+  "name": "Kyoto",
+  "discount": 0,
+  "items": [
+   [
+    "boards",
+    "walnut"
+   ],
+   [
+    "pieces",
+    "wood"
+   ],
+   [
+    "marks",
+    "teal"
+   ],
+   [
+    "fx",
+    "petals"
+   ]
+  ]
+ },
+ {
+  "id": "industrial",
+  "name": "Industrial",
+  "discount": 0,
+  "items": [
+   [
+    "boards",
+    "cyber"
+   ],
+   [
+    "pieces",
+    "faceted"
+   ],
+   [
+    "marks",
+    "cyan"
+   ],
+   [
+    "fx",
+    "sparks"
+   ]
+  ]
+ },
+ {
+  "id": "arctic",
+  "name": "Arctic",
+  "discount": 0,
+  "items": [
+   [
+    "boards",
+    "crystal_ice"
+   ],
+   [
+    "pieces",
+    "faceted"
+   ],
+   [
+    "marks",
+    "blue"
+   ],
+   [
+    "fx",
+    "snow"
+   ]
+  ]
+ },
+ {
+  "id": "roma",
+  "name": "Antiga Roma",
+  "discount": 0,
+  "items": [
+   [
+    "boards",
+    "medieval"
+   ],
+   [
+    "pieces",
+    "bronze"
+   ],
+   [
+    "marks",
+    "rune"
+   ],
+   [
+    "fx",
+    "stars"
+   ]
+  ]
+ }
+];
