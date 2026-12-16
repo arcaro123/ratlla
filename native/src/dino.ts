@@ -41,6 +41,7 @@ export class DinoRun{
  this.platforms.push({x,y,w,springUsed:false,visited:false});this.hazard('cactus',x+380,GROUND,true);this.hazard('cactus',x+1000,y,true);
  if(w>1600){this.hazard('rock',x+1350,GROUND,true);this.hazard('rock',x+1880,y,true)}
  const n=w>1600?16:10;for(let i=0;i<n;i++){const off=85+i*(w-170)/(n-1);if(Math.abs(off-1000)>75&&Math.abs(off-1880)>75)this.pickups.push({kind:'coin',x:x+off,y:y-29})}
+ this.pickups.push({kind:this.waves%10===5?'shield':'magnet',x:x-45,y:GROUND-30});if(this.waves%6===0)this.pickups.push({kind:'double',x:x-85,y:GROUND-30});
  this.notice='Tria el carril superior o el terra';return}
  let choices:HazardKind[]=['cactus','rock','barrel','log'];if(this.seconds>=8)choices.push('double_cactus','bird','highbird');if(this.seconds>=16)choices.push('jeep','orb');if(this.seconds>=10)choices.push('tumble','crystal');if(this.seconds>=20)choices.push('arch','drone');
  choices=choices.filter(k=>k!==this.lastKind);const kind=choices[Math.floor(this.rng()*choices.length)];this.lastKind=kind;
@@ -61,7 +62,7 @@ export class DinoRun{
  if(this.vy>=0)for(const p of this.platforms)if(p.x<=X+27&&X+27<p.x+p.w&&oldY<=p.y+.1&&this.y>=p.y)floor=Math.min(floor,p.y);
  if(this.y>=floor){this.y=floor;this.vy=0;this.airborne=false;if(floor<GROUND){const p=this.platforms.find(p=>p.y===floor&&p.x<=X+27&&X+27<p.x+p.w);if(p&&!p.visited){p.visited=true;this.upperEntries++;this.bonus+=50;this.notice='Carril superior!'}}else if(oldY<GROUND-.5){const p=this.spring();if(p)this.launch(p)}}else if(this.vy!==0)this.airborne=true;
  const pr=this.rect(),hitbox={x:pr.x+6,y:pr.y+4,w:pr.w-12,h:pr.h-8};
- for(const h of this.hazards){if(h.warn>0){h.warn--;continue}if(h.lane)h.vx=-this.speed;h.x+=h.vx;
+ for(const h of this.hazards){if(h.warn>0){h.warn--;continue}if(h.kind!=='orb')h.vx=-this.speed;h.x+=h.vx;
  if(h.kind==='orb')h.y=GROUND-h.h-Math.abs(Math.sin(this.frames*.12))*7;
  if(!h.passed&&!this.invuln&&overlaps(hitbox,{x:h.x+2.5,y:h.y+2.5,w:h.w-5,h:h.h-5})){
  if(this.shield){this.shield=false;this.invuln=75;this.combo=0;h.passed=true;h.x=-1000;h.vx=-this.speed;this.notice='Escut utilitzat!';continue}
