@@ -37,10 +37,14 @@ try:
     app=main.App();initial=copy.deepcopy(main.SAVE);o.open_hub(app)
     click(app,c.TOUR);assert app.state=="ratlla_tournament"
     capture(app,"RATLLA_TOUR_SETUP")
+    click(app,c.CLOCK);assert app._tour_clock==20
+    click(app,c.CLOCK);assert app._tour_clock==0
+    click(app,c.CLOCK);assert app._tour_clock==5
     click(app,c.CREATE);assert browser.sent[-1][0].endswith("/tournament_create")
     assert browser.sent[-1][1]["count"]==4 and len(browser.sent[-1][1]["games"])==2
+    assert browser.sent[-1][1]["clockMinutes"]==5
     players=[{"name":n,"ready":True} for n in ("Alzina","Roure","Faig","Pi")]
-    t={"code":"A1B2C3D4","format":"knockout","count":4,"games":["c4","chess"],"status":"lobby","round":1,"seat":0,"players":players,"matches":[],"ranking":[],"champion":None}
+    t={"code":"A1B2C3D4","format":"knockout","count":4,"games":["c4","chess"],"status":"lobby","clockMinutes":5,"round":1,"seat":0,"players":players,"matches":[],"ranking":[],"champion":None}
     response(app,{"token":"c"*48,"tournament":t});assert json.loads(browser.competition)["code"]==t["code"]
     capture(app,"RATLLA_TOUR_LOBBY")
     click(app,c.START);assert browser.sent[-1][0].endswith("/tournament_start")
@@ -54,6 +58,12 @@ try:
     assert app.state=="ratlla_lobby" and app._tour_active and browser.sent[-1][0].endswith("/state")
     app._on_pending="";state={"code":"A1B2C3","kind":"c4","side":0,"epoch":0,"revision":0,"closed":False,"joined":True,"lobby":False,"started":True,"online":[True,True],"names":["Alzina","Roure"],"consent":[True,True],"proposal":None,"winner":None,"draw":False,"moves":[],"competition":True,"spectatorConsent":[False,False],"spectatorCode":None,"turn":0}
     o.receive(app,{"state":state});assert app.state=="ratlla_online"
+    timed=dict(state,clock={"phase":"play","remaining":[300000,240000],"active":0,"waitingMs":None})
+    o.receive(app,{"state":timed});assert o.clock_text(timed,1000)=="Rellotge: 04:59 / 04:00 · Torn 1"
+    assert o.rival_online(app)
+    waiting=dict(timed,clock=dict(timed["clock"],phase="arrival",waitingMs=120000,active=None))
+    o.receive(app,{"state":waiting});assert not o.rival_online(app)
+    o.receive(app,{"state":timed});capture(app,"RATLLA_TOUR_CLOCK")
     click(app,o.REMATCH);assert browser.sent[-1][0].endswith("/spectator_consent")
     app._on_pending="";o.receive(app,{"state":dict(state,winner=0)})
     click(app,o.REMATCH);assert app.state=="ratlla_tournament"
