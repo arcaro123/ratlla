@@ -1,10 +1,10 @@
 """RATLLA position editor and exact tactical challenges; practice only."""
-import copy,json
+import copy,json,time
 import ratlla_academy as ac
 import ratlla_positions as pos
 import ratlla_stratego as st
 from ratlla_home import contains,IVORY,GOLD,MUTED,SIDE,PANEL,LINE,ACTIVE,TITLES
-from ratlla_ui import screen,button,section,status
+from ratlla_ui import screen,button,section,status,shade
 STATES=("academy_editor","academy_custom","academy_verified")
 ENTRY=(260,695,116,40)
 GAMES=tuple((24+i*110,109,106,23) for i in range(6))
@@ -20,6 +20,14 @@ ARCHIVE=(464,580,212,38)
 RETURN=(180,695,140,40)
 PASS=(328,695,128,40)
 FEN=(464,539,212,34)
+MODE_LOCAL=(98,280,504,44)
+MODE_BOT=(98,334,504,44)
+MODE_GOAL=(98,388,504,44)
+MODE_ANALYSIS=(98,442,504,44)
+MODE_CANCEL=(98,542,504,42)
+MODE_DIFF=(98,496,504,38)
+HINT=(464,590,212,40)
+GOAL_KEYS=("win","capture","defend")
 GOALS={"win":"Guanya amb una jugada","capture":"Captura almenys una peça","defend":"Evita una victòria rival immediata"}
 LABELS={"chess":["P","C","A","T","D","R"],"shogi":["P","L","C","S","O","A","T","R","+P","+L","+C","+S","+A","+T"],"stratego":[st.NAMES[i] for i in range(12)]}
 def storage(value=None):
@@ -49,7 +57,7 @@ def open_editor(app,k=None):
     k=k or getattr(app,"_ac_kind","chess")
     if k not in pos.KINDS:k="chess"
     app._ed_draft=pos.fresh(k);app._ed_undo=[];app._ed_redo=[];app._ed_color=1;app._ed_piece=1;app._ed_msg="";app._ed_aux=0
-    app._ed_origin=None;app._ed_solution=[];app.state="academy_editor"
+    app._ed_origin=None;app._ed_solution=[];app._ed_options=False;app._ed_bot_mode=False;app._ed_level="medium";app._ed_hint=0;app.state="academy_editor"
 def change(app,d):
     if d==app._ed_draft:return
     app._ed_undo.append(copy.deepcopy(app._ed_draft));del app._ed_undo[:-60];app._ed_redo=[];app._ed_draft=d;app._ed_msg=""
@@ -94,7 +102,50 @@ def start_practice(app,challenge=False):
     try:g=pos.build(app._ed_draft)
     except ValueError as e:app._ed_msg=str(e);return
     app._ac_kind=app._ed_draft["kind"];app._ac_board=g;app._ed_initial=copy.deepcopy(app._ed_draft)
-    app._ed_msg="";app._ed_result=None;app._ed_history=[];app.state="academy_verified" if challenge else "academy_custom";refresh(app)
+    app._ed_msg="";app._ed_result=None;app._ed_history=[];app._ed_options=False;app._ed_hint=0;app._ed_bot_mode=False;app.state="academy_verified" if challenge else "academy_custom";refresh(app)
+def start_bot(app):
+    start_practice(app)
+    if app.state!="academy_custom":return
+    k=app._ac_kind;g=app._ac_board
+    app._ed_bot_mode=True
+    app._ed_human=1 if k=="stratego" else g.turn
+    if k!="stratego":app._ed_bot=ac.A["make_bot"](k,ac.A["BOT_PARAMS"][k][app._ed_level])
+    app._ed_due=time.monotonic()+.35
+def update(app):
+    if app.state!="academy_custom" or not getattr(app,"_ed_bot_mode",False):return
+    g=app._ac_board;k=app._ac_kind
+    if g.winner or g.draw or g.turn==app._ed_human or time.monotonic()<app._ed_due:return
+    m=st.choose(g,app._ed_level) if k=="stratego" else app._ed_bot.choose(g,g.turn)
+    moves=pos.moves(k,g)
+    if m not in moves:
+        if k=="go" and m is None:
+            app._ed_history.append(copy.deepcopy(g));g.pass_move(g.turn);refresh(app);return
+        if not moves:return
+        m=moves[0]
+    submit(app,m,bot=True)
+def own_challenge(app):
+    try:
+        d=pos.clean(app._ed_draft);g=pos.build(d);k=d["kind"]
+        for goal in GOAL_KEYS:
+            if goal=="capture" and k not in ("go","chess","shogi","stratego"):continue
+            if goal=="defend" and k!="c4":continue
+            if goal=="defend":
+                enemy=copy.deepcopy(g);enemy.turn=3-enemy.turn
+                if not pos.solutions(k,enemy,"win"):continue
+            sol=pos.solutions(k,g,goal)
+            if sol and len(sol)<len(pos.moves(k,g)):
+                app._ed_goal=goal;app._ed_solution=sol;app._ed_source="Posició personalitzada";start_practice(app,True);return
+        raise ValueError("No s’ha trobat cap objectiu tàctic verificable.")
+    except ValueError as e:app._ed_options=False;app._ed_msg=str(e)
+def analyse(app):
+    if not ac.progress()["coach"]:app._ed_options=False;app._ed_msg="Necessites desbloquejar l’entrenador.";return
+    if app._ed_draft["kind"]=="stratego":app._ed_options=False;app._ed_msg="Anàlisi amb informació oculta encara no disponible.";return
+    try:
+        k=app._ed_draft["kind"];g=pos.build(app._ed_draft)
+        ranked=ac.rank(k,g,True,False,2)
+        if not ranked:raise ValueError("No hi ha jugades disponibles.")
+        app._ed_options=False;app._ed_msg="Suggeriment: "+ac.notation(k,ranked[0][0])+" · "+ac.reason(k,g,*ranked[0])
+    except ValueError as e:app._ed_options=False;app._ed_msg=str(e)
 def example(app,archive=False):
     try:
         k=app._ed_draft["kind"]
@@ -107,16 +158,19 @@ def example(app,archive=False):
         app._ed_draft=d;app._ed_goal=goal;app._ed_solution=solutions;app._ed_source="Partida de l’historial" if archive else "Repte verificat"
         start_practice(app,True)
     except (ValueError,TypeError,KeyError,AttributeError,IndexError) as e:app._ed_msg=str(e)
-def submit(app,m):
+def submit(app,m,bot=False):
     g=app._ac_board;k=app._ac_kind
+    if getattr(app,"_ed_bot_mode",False) and not bot and g.turn!=app._ed_human:return
     if m not in pos.moves(k,g):return
     if app.state=="academy_verified":
         if app._ed_result is not None:return
         good=m in app._ed_solution;app._ed_result=good
         app._ed_msg="Correcte: compleix l’objectiu!" if good else "No compleix l’objectiu. Torna-ho a provar."
-    app._ed_history.append(copy.deepcopy(g));del app._ed_history[:-60];pos.play(k,g,m);refresh(app)
+    app._ed_history.append(copy.deepcopy(g));del app._ed_history[:-60];pos.play(k,g,m);refresh(app);app._ed_due=time.monotonic()+.35
 def restart(app):
-    app._ed_draft=copy.deepcopy(app._ed_initial);start_practice(app,app.state=="academy_verified")
+    app._ed_draft=copy.deepcopy(app._ed_initial)
+    if getattr(app,"_ed_bot_mode",False):start_bot(app)
+    else:start_practice(app,app.state=="academy_verified")
 def save_position(app):
     try:
         code=pos.encode(app._ed_draft);items=storage()
@@ -176,10 +230,20 @@ def draw(app):
         button(p,ARCHIVE,"Repte d’historial",mouse,k!="stratego")
         for r,label in ((SAVE,"Desa"),(LOAD,"Recupera"),(EXPORT,"Copia codi"),(IMPORT,"Importa")):button(p,r,label,mouse,ac.A.get("HAS_JS") or r in (SAVE,LOAD))
         status(p,app._ed_msg or "Les pràctiques no donen punts ni alteren estadístiques.",24,674)
-        button(p,BACK,"Acadèmia",mouse);button(p,EXAMPLE,"Repte estratègic",mouse);button(p,PLAY,"Valida i juga",mouse,True,True);return
+        button(p,BACK,"Acadèmia",mouse);button(p,EXAMPLE,"Repte estratègic",mouse);button(p,PLAY,"Valida i juga",mouse,True,True)
+        if app._ed_options:
+            shade(ac.A["pygame"],p);section(p,(78,204,544,400),"QUÈ VOLS FER AMB LA POSICIÓ?")
+            p.text("Posició compatible amb el motor.",100,243,18,IVORY)
+            button(p,MODE_LOCAL,"Partida local",mouse,True,True)
+            button(p,MODE_BOT,"Juga contra la IA",mouse)
+            button(p,MODE_GOAL,"Converteix-la en repte",mouse)
+            button(p,MODE_ANALYSIS,"Analitza amb l’entrenador",mouse,k!="stratego" and ac.progress()["coach"])
+            button(p,MODE_DIFF,"Dificultat IA: "+ac.DIFF_LABELS[app._ed_level],mouse)
+            button(p,MODE_CANCEL,"Cancel·la",mouse)
+        return
     g=app._ac_board;k=app._ac_kind;challenge=app.state=="academy_verified"
     screen(p,"Repte estratègic" if challenge else "Partida personalitzada",TITLES[k]+" · Sense puntuació","ACADÈMIA")
-    if k=="stratego":draw_st(p,g,True,app._ed_origin)
+    if k=="stratego":draw_st(p,g,not getattr(app,"_ed_bot_mode",False),app._ed_origin)
     else:
         ac.board(p,k,g,*ac.ROUND_BOARD)
         if app._ac_selected is not None:ac.mark_point(p,k,app._ac_selected,GOLD)
@@ -189,7 +253,13 @@ def draw(app):
         p.text(app._ed_source,471,225,14,MUTED,maxw=193)
         p.text(str(len(app._ed_solution))+" solucions vàlides",471,260,16,IVORY,maxw=193)
         if app._ed_result is not None:p.text("Correcte" if app._ed_result else "Torna a intentar",471,300,19,ac.GREEN if app._ed_result else ac.RED,maxw=193)
-    else:p.text(ac.turn_info(k,g)[0] if k!="stratego" else side_name(k,g.turn),471,175,22,IVORY,maxw=193)
+        else:
+            if app._ed_hint:p.text("Busca: "+GOALS[app._ed_goal],471,292,15,MUTED,maxw=193)
+            if app._ed_hint>=2 and k!="stratego":ac.mark_point(p,k,app._ed_solution[0] if k in ("go","c4") else app._ed_solution[0][1],GOLD)
+            button(p,HINT,"Pista "+str(min(2,app._ed_hint+1))+"/2",mouse,app._ed_hint<2)
+    else:
+        p.text(ac.turn_info(k,g)[0] if k!="stratego" else side_name(k,g.turn),471,175,22,IVORY,maxw=193)
+        if getattr(app,"_ed_bot_mode",False):p.text("El teu torn" if g.turn==app._ed_human else "Torn de la IA",471,220,17,GOLD,maxw=193)
     if g.winner or g.draw:p.text("Partida acabada" if g.winner else "Taules",471,330,16,GOLD,maxw=193)
     if app._ed_result is None and not g.winner and not g.draw:
         if app._ac_pending:
@@ -207,9 +277,18 @@ def process(app,events):
     for e in events:
         if e.type==pg.QUIT:app.running=False;return
         if e.type==pg.KEYDOWN and e.key==pg.K_ESCAPE:
+            if getattr(app,"_ed_options",False):app._ed_options=False;return
             app.state="academy" if app.state=="academy_editor" else "academy_editor";return
         if e.type!=pg.MOUSEBUTTONDOWN or e.button not in (1,3):continue
         p=e.pos;d=app._ed_draft;k=d["kind"]
+        if app.state=="academy_editor" and app._ed_options:
+            if contains(MODE_CANCEL,p):app._ed_options=False
+            elif contains(MODE_LOCAL,p):start_practice(app)
+            elif contains(MODE_BOT,p):start_bot(app)
+            elif contains(MODE_GOAL,p):own_challenge(app)
+            elif contains(MODE_ANALYSIS,p) and k!="stratego":analyse(app)
+            elif contains(MODE_DIFF,p):app._ed_level=ac.DIFFICULTIES[(ac.DIFFICULTIES.index(app._ed_level)+1)%4]
+            return
         if contains(BACK,p):app.state="academy" if app.state=="academy_editor" else "academy_editor";return
         if app.state=="academy_editor":
             if e.button==3:
@@ -238,17 +317,24 @@ def process(app,events):
             if contains(IMPORT,p):import_position(app);return
             if contains(EXAMPLE,p):example(app);return
             if contains(ARCHIVE,p) and k!="stratego":example(app,True);return
-            if contains(PLAY,p):start_practice(app);return
+            if contains(PLAY,p):
+                try:pos.build(d);app._ed_options=True;app._ed_msg=""
+                except ValueError as e:app._ed_msg=str(e)
+                return
             edit_cell(app,edit_hit(k,p));return
         if e.button!=1:continue
         g=app._ac_board;k=app._ac_kind;challenge=app.state=="academy_verified"
+        if challenge and contains(HINT,p) and app._ed_result is None:app._ed_hint=min(2,app._ed_hint+1);return
         if contains(RETURN,p):restart(app);return
         if contains(PLAY,p):
             if challenge and app._ed_solution and not app._ed_result:
                 restart(app);submit(app,app._ed_solution[0]);app._ed_msg="Solució mostrada. No puntua."
-            elif not challenge and app._ed_history:app._ac_board=app._ed_history.pop();refresh(app)
+            elif not challenge and app._ed_history:
+                app._ac_board=app._ed_history.pop()
+                if getattr(app,"_ed_bot_mode",False) and app._ac_board.turn!=app._ed_human and app._ed_history:app._ac_board=app._ed_history.pop()
+                refresh(app)
             return
-        if g.winner or g.draw or challenge and app._ed_result is not None:continue
+        if g.winner or g.draw or challenge and app._ed_result is not None or getattr(app,"_ed_bot_mode",False) and g.turn!=app._ed_human:continue
         if k=="go" and not challenge and contains(PASS,p):
             app._ed_history.append(copy.deepcopy(g));g.pass_move(g.turn);refresh(app);return
         if k=="stratego":
