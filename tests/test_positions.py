@@ -85,5 +85,32 @@ try:
     assert len(items)==1
     ed.open_editor(app,"go");ed.load_position(app);assert app._ed_draft["kind"]=="chess"
 finally:ed.storage=oldstorage
+# Personal challenges must use the recorded player's turn and exact legal goals.
+import ratlla_replay as rp
+import ratlla_training as tr
+g=ac.fresh("c4")
+for m in (1,5,2,5,3,6,6):ac.play("c4",g,m)
+record=rp.make_record("c4",g,1,"bot","medium")
+assert record and record["moves"]==[1,5,2,5,3,6,6]
+d,goal,solutions,n=pos.missed_challenge(record)
+assert goal=="win" and n==7 and set(solutions)=={0,4}
+assert pos.solutions("c4",pos.build(d),goal)==solutions
+assert record["moves"]==[1,5,2,5,3,6,6]
+assert tr.adaptive_stage({"moves":0,"best":0})==1
+assert tr.adaptive_stage({"moves":100,"best":80})==5
+assert tr.adaptive_stage({"moves":100,"best":10})==2
+# Launch from the coach using a controlled archive and restore the whole save.
+try:
+    main.SAVE["academy"]=ac.normalize({"coach":True,"archive":[record]},main.SAVE["points"])
+    snapshot=copy.deepcopy(main.SAVE)
+    app.state="academy_coach";app._ac_kind="c4"
+    tr.personal_challenge(app)
+    assert app.state=="academy_verified" and app._ed_source.endswith("7")
+    assert set(app._ed_solution)=={0,4}
+    capture(app,"RATLLA_PERSONAL_CHALLENGE")
+    assert main.SAVE==snapshot
+finally:
+    main.SAVE.clear();main.SAVE.update(copy.deepcopy(initial))
+print("PASS: verified personal challenges, adaptive stages and unchanged normal saves")
 assert main.SAVE==initial,"Practice changed save fields: "+str([k for k in set(main.SAVE)|set(initial) if main.SAVE.get(k)!=initial.get(k)])
 print("PASS: six editor engines, strict validation, portable codes, FEN, exact multiple solutions, undo/redo, separate storage and unchanged normal saves")
