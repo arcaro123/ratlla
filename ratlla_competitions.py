@@ -171,7 +171,7 @@ def draw(app):
         button(p,COUNT,str(app._tour_count)+" participants",mouse,enabled)
         for k,r in zip(o.KINDS,GAME_ROWS):button(p,r,("✓ " if k in app._tour_games else "")+home.TITLES[k],mouse,enabled,k in app._tour_games)
         button(p,CLOCK,"Rellotge: "+(str(app._tour_clock)+" min per jugador" if app._tour_clock else "Sense límit"),mouse,enabled)
-        button(p,BOTS,"Bots: "+str(app._tour_bots)+" · Només quatre en ratlla",mouse,enabled and app._tour_games==["c4"])
+        button(p,BOTS,"Bots: "+str(app._tour_bots)+(" · No disponibles a Stratego" if "stratego" in app._tour_games else " · Places amb IA"),mouse,enabled and bool(app._tour_games) and "stratego" not in app._tour_games)
         p.text("Lliga: 3 punts per victòria, 1 per empat.",24,610,15,home.MUTED)
         p.text("Eliminatòria: les taules es repeteixen.",24,634,15,home.MUTED)
     elif t["status"]=="lobby":
@@ -234,7 +234,7 @@ def process(app,events):
             elif home.contains(CREATE,pos) and app._tour_games:request(app,"tournament_create",{"format":app._tour_format,"count":app._tour_count,"games":app._tour_games,"clockMinutes":app._tour_clock,"botCount":app._tour_bots})
             elif home.contains(CLOCK,pos):
                 opts=[0,5,10,20];app._tour_clock=opts[(opts.index(app._tour_clock)+1)%len(opts)]
-            elif home.contains(BOTS,pos) and app._tour_games==["c4"]:app._tour_bots=(app._tour_bots+1)%app._tour_count
+            elif home.contains(BOTS,pos) and app._tour_games and "stratego" not in app._tour_games:app._tour_bots=(app._tour_bots+1)%app._tour_count
             elif home.contains(FORMAT,pos):app._tour_format="league" if app._tour_format=="knockout" else "knockout";app._tour_count=4;app._tour_bots=min(app._tour_bots,3)
             elif home.contains(COUNT,pos):
                 opts=[2,4,8] if app._tour_format=="knockout" else list(range(2,9));app._tour_count=opts[(opts.index(app._tour_count)+1)%len(opts)];app._tour_bots=min(app._tour_bots,app._tour_count-1)
@@ -243,7 +243,7 @@ def process(app,events):
                     if home.contains(r,pos):
                         if k in app._tour_games:app._tour_games.remove(k)
                         else:app._tour_games.append(k)
-                        if app._tour_games!=["c4"]:app._tour_bots=0
+                        if not app._tour_games or "stratego" in app._tour_games:app._tour_bots=0
         elif t["status"]=="lobby":
             if home.contains(READY,pos):request(app,"tournament_ready",{"ready":not t["players"][t["seat"]]["ready"]})
             elif home.contains(START,pos) and t["seat"]==0:request(app,"tournament_start")
