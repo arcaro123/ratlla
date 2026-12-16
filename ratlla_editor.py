@@ -7,7 +7,7 @@ from ratlla_home import contains,IVORY,GOLD,MUTED,SIDE,PANEL,LINE,ACTIVE,TITLES
 from ratlla_ui import screen,button,section,status
 STATES=("academy_editor","academy_custom","academy_verified")
 ENTRY=(260,695,116,40)
-GAMES=tuple((24+i*110,114,106,38) for i in range(6))
+GAMES=tuple((24+i*110,109,106,23) for i in range(6))
 BACK=(24,695,148,40)
 PLAY=(464,695,212,40)
 UNDO=(24,580,105,38);REDO=(137,580,105,38);RESET=(250,580,98,38);EMPTY=(356,580,98,38)
@@ -154,12 +154,12 @@ def draw(app):
     if app.state=="academy_editor":
         screen(p,"Editor de taulers","Crea, valida i practica posicions pròpies","ACADÈMIA")
         for game,r in zip(pos.KINDS,GAMES):button(p,r,{"chess":"Escacs","c4":"4 ratlla","morris":"3 ratlla","go":"Go","shogi":"Shogi","stratego":"Stratego"}[game],mouse,True,game==k)
-        # Game selector is directly above the board; board itself starts at y=165.
+        # Game selector is above the board.
         try:g=pos.build(d,False)
         except ValueError:return
         if k=="stratego":draw_st(p,g)
         else:ac.board(p,k,g,*ac.ROUND_BOARD)
-        section(p,(460,154,220,418),"Peces i torn")
+        p.rect((460,154,220,418),PANEL,LINE)
         button(p,TURN,"Torn: "+side_name(k,d["turn"]),mouse,True,True)
         button(p,PALETTE_SIDE,"Color: "+side_name(k,app._ed_color),mouse)
         labels=LABELS.get(k,["Fitxa"])
@@ -179,7 +179,7 @@ def draw(app):
         button(p,BACK,"Acadèmia",mouse);button(p,EXAMPLE,"Repte estratègic",mouse);button(p,PLAY,"Valida i juga",mouse,True,True);return
     g=app._ac_board;k=app._ac_kind;challenge=app.state=="academy_verified"
     screen(p,"Repte estratègic" if challenge else "Partida personalitzada",TITLES[k]+" · Sense puntuació","ACADÈMIA")
-    if k=="stratego":draw_st(p,g,challenge,app._ed_origin)
+    if k=="stratego":draw_st(p,g,True,app._ed_origin)
     else:
         ac.board(p,k,g,*ac.ROUND_BOARD)
         if app._ac_selected is not None:ac.mark_point(p,k,app._ac_selected,GOLD)
