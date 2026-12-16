@@ -1,0 +1,133 @@
+import './style.css';
+import {Game} from './engine.js';
+import {board,hand} from './board.js';
+import {el,button} from './dom.js';
+import {load,save} from './storage.js';
+import {KINDS,LABELS,sameMove,type BoardKind,type Difficulty,type Move,type GameRecord} from './types.js';
+
+const root=document.querySelector<HTMLElement>('#app')!;
+const profile=load();
+const levels:Record<Difficulty,string>={easy:'Fàcil',medium:'Normal',hard:'Difícil',impossible:'Impossible'};
+let screen='Biblioteca',kind:BoardKind='c4',difficulty:Difficulty='medium',mode:GameRecord['mode']='local';
+let game:Game|null=null,source:number|null=null,hint:Move|undefined,notice='',busy=false,request=0,recorded=false;
+let replay:GameRecord|null=null,replayStep=0;
+let worker:Worker|null=null;
+let saveWarning=false;
+function persist(){saveWarning=!save(profile)}
+function cancel(){request++;worker?.terminate();worker=null;busy=false}
+function navigate(page:string){cancel();screen=page;notice='';render()}
+function start(k:BoardKind,m:GameRecord['mode'],d:Difficulty){
+ cancel();kind=k;mode=m;difficulty=d;game=new Game(k,m,d);source=null;hint=undefined;notice='';recorded=false;screen='Partida';render();
+}
+function status(g:Game){
+ if(g.position.draw)return 'Taules';
+ if(g.position.winner!==null)return 'Victòria del jugador '+(g.position.winner+1);
+ return 'Torn del jugador '+(g.position.side+1);
+}
+function active(){return screen==='Partida'&&game!==null}
+function requestAI(isHint=false){
+ if(!active()||!game||busy||game.record.finished)return;
+ const current=game, id=++request;busy=true;notice=isHint?'Analitzant la posició…':'El rival està pensant…';render();
+ try{worker=new Worker(new URL('./ai.worker.ts',import.meta.url),{type:'module'});
+ const fail=()=>{if(id!==request)return;cancel();notice='No s’ha pogut completar l’anàlisi. Torna-ho a intentar.';render()};
+ worker.onerror=fail;
+ worker.onmessage=(e:MessageEvent<{id:number;move?:Move;error?:string}>)=>{
+  if(id!==request||e.data.id!==id||game!==current||!active())return;
+  const m=e.data.move;cancel();
+  if(e.data.error||m===undefined||!current.legal().some(x=>sameMove(x,m))){notice='No hi ha cap suggeriment vàlid.';render();return}
+  if(isHint){hint=m;notice=m===null?'Suggeriment: passa el torn.':'Suggeriment marcat al tauler.';render()}
+  else apply(m);
+ };
+ worker.postMessage({id,position:current.position,difficulty:isHint?'hard':current.record.difficulty});
+ }catch{cancel();notice='No s’ha pogut iniciar el motor d’IA.';render()}
+}
+function maybeBot(){if(game&&active()&&game.record.mode==='bot'&&game.position.side===1&&!game.record.finished)requestAI()}
+function apply(m:Move){
+ if(!game||busy||!game.play(m))return;
+ source=null;hint=undefined;notice='';
+ if(game.record.mode!=='practice'){
+  if(game.record.finished&&!recorded){profile.records.push(structuredClone(game.record));profile.records=profile.records.slice(-100);profile.saved=null;recorded=true}
+  else if(!game.record.finished)profile.saved=structuredClone(game.record);
+  persist();
+ }
+ render();maybeBot();
+}
+function chooseCell(i:number){
+ if(!game||busy||game.record.finished||(game.record.mode==='bot'&&game.position.side===1))return;
+ const legal=game.legal(),p=game.position;
+ if(p.kind==='c4'||p.kind==='go'){apply(i);return}
+ const options=legal.filter((m):m is Array<number|null>=>Array.isArray(m));
+ const choices=options.filter(m=>m[0]===source&&m[1]===i);
+ if(choices.length===1){apply(choices[0]);return}
+ if(choices.length>1){
+  const overlay=el('div','modal'),panel=el('section','panel');panel.setAttribute('role','dialog');panel.setAttribute('aria-label','Tria promoció');
+  panel.append(el('h2','','Tria promoció'));
+  const names:Record<number,string>=p.kind==='chess'?{5:'Reina',4:'Torre',3:'Alfil',2:'Cavall'}:{0:'Sense promoció',9:'Peó promocionat',10:'Llança promocionada',11:'Cavall promocionat',12:'Plata promocionada',13:'Cavall drac',14:'Torre drac'};
+  for(const m of choices)panel.append(button(names[m[2]??0]??'Promocionar',()=>{overlay.remove();apply(m)}));
+  panel.append(button('Cancel·la',()=>overlay.remove()));overlay.append(panel);root.append(overlay);panel.querySelector('button')?.focus();return
+ }
+ source=options.some(m=>m[0]===i)?i:null;render();
+}
+function heading(parent:HTMLElement,title:string,subtitle:string){const h=el('header','header');h.append(el('div','eyebrow','RATLLA · Versió web nativa'),el('h1','',title),el('p','muted',subtitle));parent.append(h)}
+function library(parent:HTMLElement){
+ heading(parent,'Biblioteca','Jocs de taula i estratègia');
+ const cards=el('div','grid');
+ const glyph:Record<BoardKind,string>={morris:'● ─ ●',c4:'● ● ● ●',chess:'♞',go:'◉',shogi:'王'};
+ for(const k of KINDS){const c=button('',()=>{kind=k;navigate('Preparació')},'game-card');const visual=el('div','game-symbol',glyph[k]);const label=el('div','card-label');label.append(el('strong','',LABELS[k]),el('small','','Jugar o practicar'));c.append(visual,label);cards.append(c)}parent.append(cards);
+ const panel=el('section','panel');panel.append(el('h2','','Altres jocs i serveis'),el('p','muted','Les funcions encara no migrades es mantenen disponibles a la versió clàssica.'));
+ const legacy=el('a','link','Obrir RATLLA clàssic');legacy.href='../';panel.append(legacy);parent.append(panel)
+}
+function setup(parent:HTMLElement){
+ heading(parent,LABELS[kind],'Configura la partida');const panel=el('section','panel');
+ panel.append(el('h2','','Modalitat'));const row=el('div','row');for(const [m,name] of [['local','Dos jugadors'],['bot','Contra la IA'],['practice','Pràctica lliure']] as const)row.append(button(name,()=>{mode=m;render()},mode===m?'active':''));panel.append(row);
+ panel.append(el('h2','','Dificultat'));const l=el('div','row');for(const d of Object.keys(levels) as Difficulty[])l.append(button(levels[d],()=>{difficulty=d;render()},difficulty===d?'active':''));panel.append(l,button('Començar partida',()=>start(kind,mode,difficulty),'primary'));parent.append(panel)
+}
+function match(parent:HTMLElement){
+ if(!game){library(parent);return}
+ const g=game;heading(parent,LABELS[g.record.kind],status(g));const layout=el('div','match'),surface=el('section','panel'),tools=el('aside','panel');
+ const locked=busy||g.record.finished||(g.record.mode==='bot'&&g.position.side===1);
+ surface.append(board(g.position,{source,legal:g.legal(),onCell:chooseCell,locked,hint}));
+ if(g.position.kind==='shogi'&&!locked)surface.append(hand(g.position,source,i=>{source=i;render()}));
+ tools.append(el('h2','','Partida'),el('p','muted','Jugades: '+g.record.moves.length),el('p','muted',g.record.mode==='bot'?'IA · '+levels[g.record.difficulty]:g.record.mode==='practice'?'Pràctica sense progrés':'Dos jugadors'));
+ const live=el('p','notice',notice||status(g));live.setAttribute('aria-live','polite');tools.append(live);
+ if(g.position.kind==='go')tools.append(button('Passar torn',()=>apply(null),'',locked));
+ tools.append(button('Demanar pista',()=>requestAI(true),'',locked));
+ if(g.record.mode==='bot'&&g.position.side===1&&!busy&&!g.record.finished)tools.append(button('Reintentar IA',()=>requestAI()));
+ if(!recorded)tools.append(button('Desfer jugada',()=>{cancel();if(!g.undo())return;if(g.record.mode==='bot'&&g.position.side===1)g.undo();source=null;hint=undefined;notice='';if(g.record.mode!=='practice'){profile.saved=structuredClone(g.record);persist()}render();maybeBot()},'',!g.record.moves.length));
+ tools.append(button('Reiniciar',()=>start(g.record.kind,g.record.mode,g.record.difficulty)),button('Tornar a la biblioteca',()=>navigate('Biblioteca')));
+ layout.append(surface,tools);parent.append(layout);
+}
+function history(parent:HTMLElement){
+ heading(parent,'Historial','Partides finalitzades a la versió nativa');
+ if(!profile.records.length){parent.append(el('p','muted','Encara no hi ha partides finalitzades.'));return}
+ const list=el('div','card-list');for(const r of [...profile.records].reverse()){
+  const p=el('section','panel');p.append(el('h2','',LABELS[r.kind]??'Partida'),el('p','muted',r.date.slice(0,10)+' · '+r.moves.length+' jugades'),button('Veure repetició',()=>{replay=r;replayStep=0;navigate('Repetició')}));list.append(p)
+ }parent.append(list)
+}
+function playback(parent:HTMLElement){
+ if(!replay){history(parent);return}heading(parent,'Repetició',LABELS[replay.kind]);
+ try{const g=Game.restore({...replay,moves:replay.moves.slice(0,replayStep)});const p=el('section','panel');p.append(board(g.position,{source:null,legal:[],locked:true,onCell:()=>{}}));const row=el('div','row');
+ row.append(button('Anterior',()=>{replayStep--;render()},'',replayStep===0),el('span','',replayStep+' / '+replay.moves.length),button('Següent',()=>{replayStep++;render()},'',replayStep===replay.moves.length),button('Historial',()=>navigate('Historial')));p.append(row);parent.append(p)}
+ catch{parent.append(el('p','notice','La repetició no és vàlida.'))}
+}
+function statistics(parent:HTMLElement){
+ heading(parent,'Estadístiques','Resultats de la versió nativa');
+ const panel=el('section','panel');for(const k of KINDS){let n=0,w=0,l=0,d=0;for(const r of profile.records.filter(x=>x.kind===k)){try{const g=Game.restore(r);if(!g.record.finished)continue;n++;if(g.position.draw)d++;else if(g.position.winner===0)w++;else l++}catch{/* Ignore incompatible records. */}}panel.append(el('p','',LABELS[k]+' · '+n+' partides · J1: '+w+' · J2: '+l+' · Taules: '+d))}parent.append(panel)
+}
+function settings(parent:HTMLElement){
+ heading(parent,'Configuració','Desament i preferències');
+ const p=el('section','panel');p.append(el('p','muted','El desament natiu és independent del clàssic. No s’ha modificat el progrés anterior.'));
+ if(profile.legacyPoints!==null)p.append(el('p','','Punts clàssics detectats: '+profile.legacyPoints+' (només lectura)'));
+ p.append(button('Exportar desament natiu',()=>{const a=el('a');const url=URL.createObjectURL(new Blob([JSON.stringify(profile,null,2)],{type:'application/json'}));a.href=url;a.download='ratlla-native.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}));parent.append(p)
+}
+function render(){
+ root.replaceChildren();const layout=el('div','layout'),sidebar=el('aside','sidebar'),nav=el('nav','nav'),parent=el('main','content');
+ sidebar.append(el('div','brand','♛ RATLLA'));for(const page of ['Biblioteca','Historial','Estadístiques','Configuració'])nav.append(button(page,()=>navigate(page),screen===page?'active':''));
+ if(game&&screen!=='Partida')nav.append(button('Partida actual',()=>{navigate('Partida');maybeBot()}));
+ if(!game&&profile.saved)nav.append(button('Reprendre partida',()=>{try{cancel();game=Game.restore(profile.saved!);kind=game.record.kind;mode=game.record.mode;difficulty=game.record.difficulty;recorded=game.record.finished;source=null;hint=undefined;navigate('Partida');maybeBot()}catch{notice='No s’ha pogut recuperar la partida.';render()}}));
+ sidebar.append(nav,el('div','footer','Migració · versió de desenvolupament'));
+ switch(screen){case 'Preparació':setup(parent);break;case 'Partida':match(parent);break;case 'Historial':history(parent);break;case 'Repetició':playback(parent);break;case 'Estadístiques':statistics(parent);break;case 'Configuració':settings(parent);break;default:library(parent)}
+ if(saveWarning)parent.prepend(el('p','notice','El navegador no ha pogut desar els canvis.'));
+ layout.append(sidebar,parent);root.append(layout)
+}
+render();
