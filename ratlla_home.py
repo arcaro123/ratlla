@@ -271,8 +271,10 @@ def _external_thumbnail(pg, name, size):
     tile.blit(thumb,thumb.get_rect(center=(w//2,h//2)))
     return tile
 
+from collections import OrderedDict
+
 class PygamePainter:
-    def __init__(self,pg,surface): self.pg=pg; self.surface=surface; self.fonts={}; self.images={}; self.texts={}; self.custom_background=None
+    def __init__(self,pg,surface): self.pg=pg; self.surface=surface; self.fonts={}; self.images={}; self.texts=OrderedDict(); self.custom_background=None
     def rect(self,r,fill=None,outline=None,width=1):
         if fill is not None: self.pg.draw.rect(self.surface,fill,r)
         if outline is not None: self.pg.draw.rect(self.surface,outline,r,width)
@@ -280,21 +282,24 @@ class PygamePainter:
     def circle(self,center,r,fill=None,outline=None,width=1):
         if fill is not None: self.pg.draw.circle(self.surface,fill,center,r)
         if outline is not None: self.pg.draw.circle(self.surface,outline,center,r,width)
+    def font(self,style,n):
+        fk=(style,n)
+        if fk not in self.fonts:
+            names='cinzel,georgia,dejavuserif,liberationserif,timesnewroman' if style=='serif' else 'inter,arial,liberationsans,dejavusans'
+            self.fonts[fk]=self.pg.font.SysFont(names,n,bold=style=='bold')
+        return self.fonts[fk]
     def text(self,value,x,y,size,color,style='sans',align='left',maxw=None):
         key=(str(value),size,color,style,maxw)
         if key not in self.texts:
-            if len(self.texts)>512: self.texts.clear()
+            if len(self.texts)>=512: self.texts.popitem(last=False)
             n=size
             while True:
-                fk=(style,n)
-                if fk not in self.fonts:
-                    names='cinzel,georgia,dejavuserif,liberationserif,timesnewroman' if style=='serif' else 'inter,arial,liberationsans,dejavusans'
-                    self.fonts[fk]=self.pg.font.SysFont(names,n,bold=style=='bold')
-                t=self.fonts[fk].render(str(value),True,color)
+                t=self.font(style,n).render(str(value),True,color)
                 if maxw is None or t.get_width()<=maxw or n<=10: break
                 n-=1
             if maxw and t.get_width()>maxw: t=self.pg.transform.smoothscale(t,(maxw,t.get_height()))
             self.texts[key]=t
+        self.texts.move_to_end(key)
         t=self.texts[key]; x=x-t.get_width()//2 if align=='center' else x-t.get_width() if align=='right' else x; self.surface.blit(t,(x,y))
     def image(self,name,r):
         x,y,w,h=r; key=(name,w,h)
