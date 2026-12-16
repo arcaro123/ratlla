@@ -18,6 +18,8 @@
     "src/online.ts",
     "src/tournaments.ts",
     "src/economy.ts",
-    "src/catalog.ts"
+    "src/catalog.ts",
+    "src/storage.ts",
+    "src/legacy.ts"
   ]
 }
