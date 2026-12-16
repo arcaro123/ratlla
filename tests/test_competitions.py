@@ -1,0 +1,70 @@
+"""Render actual tournament / spectator UI and exercise its network contracts."""
+import os,copy,json
+os.environ["SDL_VIDEODRIVER"]="dummy"
+os.environ["SDL_AUDIODRIVER"]="dummy"
+os.environ["PYGAME_HIDE_SUPPORT_PROMPT"]="1"
+import main
+import ratlla_online as o
+import ratlla_competitions as c
+from types import SimpleNamespace
+class Browser:
+    ratllaNetReply=""
+    ratllaNetGeneration=0
+    def __init__(self):self.ticket="";self.competition="";self.sent=[]
+    def eval(self,script):pass
+    def ratllaAlias(self,value):return "Alzina"
+    def ratllaRoomStorage(self,value):
+        if value is not None:self.ticket=value
+        return self.ticket
+    def ratllaCompetitionStorage(self,value):
+        if value is not None:self.competition=value
+        return self.competition
+    def ratllaNetRequest(self,url,payload):self.sent.append((url,json.loads(payload) if payload else None))
+    def ratllaRequestId(self):return "b"*48
+browser=Browser();original=o.N
+o.N=dict(main.__dict__,HAS_JS=True,js=SimpleNamespace(window=browser))
+def capture(app,key):
+    main.select_screen(False);o.draw(app)
+    if os.environ.get(key):
+        main.pygame.display.set_mode((1440,900));main.present(app)
+        main.pygame.image.save(main.pygame.display.get_surface(),os.environ[key])
+def click(app,rect):
+    x,y,w,h=rect
+    o.process(app,[main.pygame.event.Event(main.pygame.MOUSEBUTTONDOWN,button=1,pos=(x+w//2,y+h//2))])
+def response(app,data):
+    app._tour_pending="";c.receive(app,data)
+try:
+    app=main.App();initial=copy.deepcopy(main.SAVE);o.open_hub(app)
+    click(app,c.TOUR);assert app.state=="ratlla_tournament"
+    capture(app,"RATLLA_TOUR_SETUP")
+    click(app,c.CREATE);assert browser.sent[-1][0].endswith("/tournament_create")
+    assert browser.sent[-1][1]["count"]==4 and len(browser.sent[-1][1]["games"])==2
+    players=[{"name":n,"ready":True} for n in ("Alzina","Roure","Faig","Pi")]
+    t={"code":"A1B2C3D4","format":"knockout","count":4,"games":["c4","chess"],"status":"lobby","round":1,"seat":0,"players":players,"matches":[],"ranking":[],"champion":None}
+    response(app,{"token":"c"*48,"tournament":t});assert json.loads(browser.competition)["code"]==t["code"]
+    capture(app,"RATLLA_TOUR_LOBBY")
+    click(app,c.START);assert browser.sent[-1][0].endswith("/tournament_start")
+    matches=[{"id":0,"a":0,"b":1,"kind":"c4","round":1,"result":None,"attempt":0,"active":False},{"id":1,"a":2,"b":3,"kind":"chess","round":1,"result":None,"attempt":0,"active":False}]
+    t=dict(t,status="playing",matches=matches);response(app,{"tournament":t})
+    capture(app,"RATLLA_TOUR_BRACKET")
+    click(app,c.ROWS[1]);assert not app._tour_pending
+    click(app,c.ROWS[0]);assert browser.sent[-1][0].endswith("/tournament_match")
+    response(app,{"match":{"code":"A1B2C3","kind":"c4","token":"d"*48},"tournament":t})
+    assert app.state=="ratlla_lobby" and app._tour_active and browser.sent[-1][0].endswith("/state")
+    app._on_pending="";state={"code":"A1B2C3","kind":"c4","side":0,"epoch":0,"revision":0,"closed":False,"joined":True,"lobby":False,"started":True,"online":[True,True],"names":["Alzina","Roure"],"consent":[True,True],"proposal":None,"winner":None,"draw":False,"moves":[],"competition":True,"spectatorConsent":[False,False],"spectatorCode":None,"turn":0}
+    o.receive(app,{"state":state});assert app.state=="ratlla_online"
+    click(app,o.REMATCH);assert browser.sent[-1][0].endswith("/spectator_consent")
+    app._on_pending="";o.receive(app,{"state":dict(state,winner=0)})
+    click(app,o.REMATCH);assert app.state=="ratlla_tournament"
+    assert browser.sent[-1][0].endswith("/tournament_state")
+    app._tour_pending="";o.open_hub(app);click(app,c.WATCH);assert app.state=="ratlla_spectator"
+    app._tour_input="123456ABCDEF";click(app,c.JOIN);assert browser.sent[-1][0].endswith("/spectator_state")
+    watch={"kind":"c4","epoch":0,"revision":4,"moves":[3,2,3,4],"names":["Alzina","Roure"],"turn":0,"winner":None,"draw":False}
+    response(app,{"state":watch});assert app._tour_board is not None
+    capture(app,"RATLLA_SPECTATOR")
+    old=app._tour_board;response(app,{"state":watch});assert app._tour_board is old
+    sent=len(browser.sent);click(app,(210,270,30,30));assert len(browser.sent)==sent
+    response(app,{"error":"Permís retirat","http":404});assert app._tour_watch is None and app._tour_board is None
+    assert main.SAVE==initial
+    print("PASS: tournament setup, lobby, bracket, match entry, spectator consent, return, cached read-only view and revoked access")
+finally:o.N=original
