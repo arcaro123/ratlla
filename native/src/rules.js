@@ -303,3 +303,10 @@ function legalMoves(g){
  return [];
 }
 export {initial,move,legalMoves,tournamentBot};
+
+export function validateDraft(g){
+ if(g.kind==='go'&&g.b.some((v,i)=>v&&!group(g.b,i)[1].size))return 'Hi ha grups sense llibertats.';
+ if(g.kind==='chess'&&chessAttack(g.b,g.b.indexOf(g.side===0?-6:6),g.side===0?1:-1))return 'El rei del color que no juga està en escac.';
+ if(g.kind==='shogi'&&shChecked(g.b,g.side===0?-1:1))return 'El rei del color que no juga està en escac.';
+ return null;
+}
