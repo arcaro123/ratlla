@@ -29,3 +29,17 @@ for(const kind of ['chess','shogi'])test(kind+' mate-in-one is verified by the e
  const e=lesson(kind,'win');assert.ok(e);assert.ok(e.solutions.length);
  for(const m of e.solutions){const g=new Game(kind,'practice','medium',e.position);assert.ok(g.play(m));assert.equal(g.position.winner,e.position.side)}
 });
+
+test('two-move Connect Four proof covers every legal reply',()=>{
+ const e=lesson('c4','win2');assert.ok(e);assert.ok(e.solutions.length);
+ for(const first of e.solutions){
+  const g=new Game('c4','practice','medium',e.position);assert.ok(g.play(first));assert.equal(g.position.winner,null);
+  for(const reply of g.legal()){
+   const h=new Game('c4','practice','medium',g.position);assert.ok(h.play(reply));assert.ok(winningMoves(h.position).length)
+  }
+ }
+});
+test('Go capture lesson has a legal capture',()=>{
+ const e=lesson('go','capture');assert.ok(e);assert.ok(e.solutions.includes(41));
+ const g=new Game('go','practice','medium',e.position);assert.ok(g.play(41));assert.equal(g.position.b[40],0)
+});
