@@ -1,7 +1,7 @@
 import {board,hand} from './board.js';
 import {el,button} from './dom.js';
 import {Game,legalMoves} from './engine.js';
-import {KINDS,LABELS,sameMove,type BoardKind,type Position,type Move} from './types.js';
+import {ONLINE_KINDS,LABELS,sameMove,type BoardKind,type Position,type Move} from './types.js';
 import {call,NetError,readSession,saveSession,requestId,validCode,validSpectator,replayRoom,publicStratego,strategoWire,formationWire,type Session,type RoomState,type Reply} from './online.js';
 let stop:(()=>void)|null=null;
 export function stopOnline(){stop?.();stop=null}
@@ -9,7 +9,7 @@ export function renderOnline(parent:HTMLElement,back:()=>void,backTournament:()=
  stopOnline();const ctl=new AbortController();let alive=true,timer:number|undefined,busy=false;
  let session=readSession(),state:RoomState|null=null,spectator='',error='',health='Comprovant servidor…',source:number|null=null,formation:Position|null=null,formationKey='',lastKey='',retryId='',retryKey='';
  const query=new URLSearchParams(location.search),invited=query.get('joc') as BoardKind;
- let kind:BoardKind=KINDS.includes(invited)?invited:'c4';
+ let kind:BoardKind=ONLINE_KINDS.includes(invited)?invited:'c4';
  const panel=el('section','panel'),body=el('div','online-body'),status=el('p','notice'),actions=el('div','row');
  status.setAttribute('aria-live','polite');panel.append(status,body,actions);parent.append(panel);
  const name=el('input');name.placeholder='Àlies de jugador';name.maxLength=20;name.setAttribute('aria-label','Àlies de jugador');
@@ -18,7 +18,7 @@ export function renderOnline(parent:HTMLElement,back:()=>void,backTournament:()=
  function describe(e:unknown){return e instanceof Error?e.message:'Error de connexió'}
  function showStatus(){status.textContent=error|| (busy?'Connectant…':health)}
  function receive(r:Reply){if(!r.state)return;const s=r.state;
-  if(!KINDS.includes(s.kind))throw Error('Joc desconegut.');
+  if(!ONLINE_KINDS.includes(s.kind))throw Error('Joc desconegut.');
   if(r.token&&s.code)session={kind:s.kind,code:s.code,token:r.token};
   if(session&&!spectator){session.kind=s.kind;saveSession(session)}
   const key=JSON.stringify(s);if(key!==lastKey){const reset=!state||s.epoch!==state.epoch||s.kind!==state.kind||s.revision!==state.revision||s.side!==state.side;
@@ -60,7 +60,7 @@ export function renderOnline(parent:HTMLElement,back:()=>void,backTournament:()=
   if(!state){
    if(spectator){body.append(el('p','','Recuperant la vista d’espectador…'));actions.append(button('Tornar',()=>{spectator='';render()}));return}
    if(session){body.append(el('h2','','Sala '+session.code),el('p','muted','Recupera la sessió guardada.'));actions.append(button('Recuperar sala',()=>void send('state'),'primary',busy),button('Oblidar sessió',()=>{session=null;saveSession(null);render()},'',busy));return}
-   const row=el('div','row');for(const k of KINDS)row.append(button(LABELS[k],()=>{kind=k;render()},kind===k?'active':''));
+   const row=el('div','row');for(const k of ONLINE_KINDS)row.append(button(LABELS[k],()=>{kind=k;render()},kind===k?'active':''));
    body.append(el('h2','','Sales privades'),row,name,button('Crear sala',()=>void enter('create'),'primary',busy),code,button('Entrar amb codi',()=>void enter('join'),'',busy),el('h3','','Espectador'),watch,button('Veure partida',()=>{const v=watch.value.trim().toUpperCase();if(!validSpectator(v)){error='Cal un codi d’espectador de dotze caràcters.';showStatus();return}spectator=v;void send('spectator_state',{spectatorCode:v})},'',busy));return
   }
   const s=state,my=s.side??0,viewing=Boolean(spectator),done=s.winner!==null||s.draw||s.closed;
@@ -77,7 +77,7 @@ export function renderOnline(parent:HTMLElement,back:()=>void,backTournament:()=
    body.append(el('p','',s.joined?'Tots dos jugadors han d’estar preparats.':'Comparteix el codi amb el rival.'));
    if(!viewing){actions.append(button(s.consent?.[my]?'No estic preparat':'Estic preparat',()=>void send('ready',{ready:!s.consent?.[my]}),'',busy||!!s.proposal),button('Començar',()=>void send('start'),'primary',busy||my!==0||!s.joined||!s.consent?.every(Boolean)||!s.online?.every(Boolean)||!!s.proposal));
     if(s.proposal){body.append(el('p','','Canvi proposat: '+LABELS[s.proposal]));if(my===1)actions.append(button('Acceptar',()=>void send('accept',{accept:true,proposal:s.proposal})),button('Rebutjar',()=>void send('accept',{accept:false,proposal:s.proposal})))}
-    else if(my===0&&s.joined){const row=el('div','row');for(const k of KINDS.filter(k=>k!==s.kind))row.append(button(LABELS[k],()=>void send('propose',{kind:k}),'',busy));body.append(el('p','muted','Proposar canvi de joc'),row)}
+    else if(my===0&&s.joined){const row=el('div','row');for(const k of ONLINE_KINDS.filter(k=>k!==s.kind))row.append(button(LABELS[k],()=>void send('propose',{kind:k}),'',busy));body.append(el('p','muted','Proposar canvi de joc'),row)}
    }return
   }
   if(s.kind==='stratego'&&!s.ready.every(Boolean)&&!done){
