@@ -4,7 +4,7 @@ const chess=['','♙','♘','♗','♖','♕','♔'];
 const shogi=['','歩','香','桂','銀','金','角','飛','王','と','杏','圭','全','馬','龍'];
 const shogiNames=['','Peó','Llança','Cavall','Plata','Or','Alfil','Torre','Rei','Peó promocionat','Llança promocionada','Cavall promocionat','Plata promocionada','Cavall drac','Torre drac'];
 const points=[[0,0],[.5,0],[1,0],[1,.5],[1,1],[.5,1],[0,1],[0,.5]];
-export interface BoardInput {source:number|null;legal:Move[];onCell:(index:number)=>void;locked:boolean;hint?:Move;formation?:boolean}
+export interface BoardInput {source:number|null;legal:Move[];onCell:(index:number)=>void;locked:boolean;hint?:Move;formation?:boolean;editing?:boolean}
 export function board(p:Position,opts:BoardInput):HTMLElement{
  const b=el('div','board '+p.kind);
  b.setAttribute('role','group');b.setAttribute('aria-label','Tauler de joc');
@@ -32,13 +32,13 @@ export function board(p:Position,opts:BoardInput):HTMLElement{
   return b;
  }
  if(p.kind==='c4'){
-  for(let i=0;i<42;i++){const v=p.b[i],c=cell(i%7,v,'',`Columna ${i%7+1}${v?', fitxa '+v:''}`);b.append(c)}return b;
+  for(let i=0;i<42;i++){const v=p.b[i],c=cell(opts.editing?i:i%7,v,'',`Columna ${i%7+1}${v?', fitxa '+v:''}`);b.append(c)}return b;
  }
  if(p.kind==='stratego'){
   const names=['Bandera','Espia','Explorador','Miner','Sergent','Tinent','Capità','Major','Coronel','General','Mariscal','Bomba'];
   const water=new Set([42,43,46,47,52,53,56,57]);
   for(let i=0;i<100;i++){
-   const v=p.b[i],known=v>0||p.revealed?.includes(i)||p.winner!==null||p.draw;
+   const v=p.b[i],known=opts.editing||v>0||p.revealed?.includes(i)||p.winner!==null||p.draw;
    const rank=Math.abs(v)-1,show=v!==0&&(!opts.formation||v>0);
    const symbol=rank===0?'B':rank===11?'X':String(rank);
    const c=cell(i,show?v:0,show?(known?symbol:'?'):'',`Casella ${i+1}${show?(known?', '+names[rank]:', fitxa rival oculta'):''}`);
