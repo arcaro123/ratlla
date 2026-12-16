@@ -26,7 +26,7 @@ def init(app,mode="ratlla_tournament",resume=False):
     app.state=mode;app._tour_pending="";app._tour_error="";app._tour_next=0;app._tour_input="";app._tour_edit=False
     app._tour_format="knockout";app._tour_count=4;app._tour_games=["c4","chess"];app._tour_page=0
     if not resume:
-        app._tour_state=None;app._tour_token="";app._tour_code="";app._tour_watch=None
+        app._tour_state=None;app._tour_token="";app._tour_code="";app._tour_watch=None;app._tour_board=None;app._tour_signature=None;app._tour_request_id=None
         if mode=="ratlla_tournament":
             try:
                 saved=json.loads(str(o.N["js"].window.ratllaCompetitionStorage(None)))
@@ -37,7 +37,12 @@ def init(app,mode="ratlla_tournament",resume=False):
 def request(app,action,extra=None):
     if app._tour_pending:return
     o=online();data={"tournament":app._tour_code,"tournamentToken":app._tour_token,"name":getattr(app,"_on_name","")}
-    data.update(extra or {});app._tour_pending=action;app._tour_error=""
+    data.update(extra or {})
+    if action in ("tournament_create","tournament_join"):
+        signature=(action,json.dumps(data,sort_keys=True))
+        if app._tour_signature!=signature:app._tour_signature=signature;app._tour_request_id=str(o.N["js"].window.ratllaRequestId())
+        data["requestId"]=app._tour_request_id
+    app._tour_pending=action;app._tour_error=""
     o.N["js"].window.ratllaNetReply=""
     o.N["js"].window.ratllaNetRequest(o.URL+action,json.dumps(data,ensure_ascii=True))
 def save(app):
@@ -46,15 +51,27 @@ def save(app):
 def receive(app,data):
     if data.get("error"):
         app._tour_error=data["error"]
+        if app.state=="ratlla_spectator":app._tour_watch=None;app._tour_board=None
         if data.get("http") in (403,404) and app.state=="ratlla_tournament":app._tour_state=None;app._tour_token="";save(app)
         return
-    if data.get("token"):app._tour_token=data["token"]
+    if data.get("left"):
+        app._tour_state=None;app._tour_token="";app._tour_code="";app._tour_signature=None;save(app);return
+    if data.get("token"):app._tour_token=data["token"];app._tour_signature=None
     if data.get("tournament"):
         app._tour_state=data["tournament"];app._tour_code=app._tour_state["code"];save(app)
     if data.get("match"):
         o=online();m=data["match"];o.open_lobby(app,m["kind"]);app._on_pending="";app._on_code=m["code"];app._on_token=m["token"]
         app._on_health="ready";app._on_features=["rules","spectators_v1"];app._tour_active=True;o.request(app,"state");return
-    if data.get("state"):app._tour_watch=data["state"]
+    if data.get("state"):
+        s=data["state"];previous=app._tour_watch;app._tour_watch=s
+        if s["kind"]!="stratego" and (previous is None or s["revision"]!=previous["revision"] or s["epoch"]!=previous["epoch"]):
+            k=s["kind"];g=ac.fresh(k)
+            if k=="morris":g.track=True
+            for raw in s["moves"]:
+                m=tuple(raw) if isinstance(raw,list) else raw
+                if k=="go" and m is None:g.pass_move(g.turn)
+                elif m in ac.legal(k,g):ac.play(k,g,m)
+            app._tour_board=g
 def update(app):
     o=online()
     if app._tour_pending:
@@ -87,14 +104,7 @@ def draw(app):
                     if v:
                         p.circle((xx+20,yy+20),15,(155,76,68) if v[0]==0 else (64,113,151),home.GOLD)
                         p.text("?" if v[1]<0 else str(v[1]),xx+20,yy+9,16,home.IVORY,"bold",align="center")
-            else:
-                g=ac.fresh(k)
-                if k=="morris":g.track=True
-                for raw in s["moves"]:
-                    m=tuple(raw) if isinstance(raw,list) else raw
-                    if k=="go" and m is None:g.pass_move(g.turn)
-                    elif m in ac.legal(k,g):ac.play(k,g,m)
-                ac.board(p,k,g,25,165,420)
+            elif app._tour_board is not None:ac.board(p,k,app._tour_board,25,165,420)
             section(p,(465,165,211,240),"Participants")
             for i,name in enumerate(s["names"]):p.text(name,477,210+i*45,17,home.IVORY,maxw=185)
             p.text("Taules" if s["draw"] else "Guanya "+s["names"][s["winner"]] if s["winner"] is not None else "Torn: "+s["names"][s["turn"]],477,333,15,home.GOLD,maxw=185)
@@ -127,8 +137,8 @@ def draw(app):
         else:p.text("Selecciona una de les teves partides",24,150,19,home.IVORY)
         if t["format"]=="league":
             p.text("Classificació",24,190,16,home.GOLD,"bold")
-            for i,row in enumerate(t["ranking"][:4]):
-                x=24+(i%2)*330;y=215+(i//2)*22;p.text(row["name"]+" · "+str(row["points"])+" pts",x,y,15,home.IVORY,maxw=315)
+            for i,row in enumerate(t["ranking"]):
+                x=24+(i%2)*330;y=205+(i//2)*15;p.text(row["name"]+" · "+str(row["points"])+" pts",x,y,13,home.IVORY,maxw=315)
         else:p.text("Els guanyadors avancen a la ronda següent.",24,212,15,home.MUTED)
         page=app._tour_page;matches=t["matches"][page*6:page*6+6]
         for m,r in zip(matches,ROWS):
@@ -138,6 +148,7 @@ def draw(app):
         button(p,PREV,"Anterior",mouse,page>0);button(p,NEXT,"Següent",mouse,(page+1)*6<len(t["matches"]))
         p.text(str(page+1)+" / "+str(max(1,(len(t["matches"])+5)//6)),350,562,16,home.MUTED,align="center")
     status(p,app._tour_error or ("Connectant…" if app._tour_pending else ""),24,665);button(p,BACK,"Vestíbul",mouse)
+    if t and t["status"]!="playing":button(p,(430,695,246,40),"Surt del torneig",mouse,enabled)
 def process(app,events):
     o=online();pg=o.N["pygame"];t=app._tour_state
     for e in events:
@@ -152,6 +163,7 @@ def process(app,events):
         pos=e.pos
         if home.contains(BACK,pos):o.open_hub(app);return
         if app._tour_pending:continue
+        if app.state=="ratlla_tournament" and t and t["status"]!="playing" and home.contains((430,695,246,40),pos):request(app,"tournament_leave");return
         if app.state=="ratlla_spectator":
             if not app._tour_watch and home.contains(INPUT,pos):app._tour_edit=True
             elif not app._tour_watch and home.contains(JOIN,pos) and len(app._tour_input)==12:request(app,"spectator_state",{"spectatorCode":app._tour_input})
