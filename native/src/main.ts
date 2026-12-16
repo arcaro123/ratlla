@@ -6,7 +6,7 @@ import {renderEditor} from './editor-ui.js';
 import {renderOnline,stopOnline} from './online-ui.js';
 import {renderTournament,stopTournament} from './tournament-ui.js';
 import {board,hand} from './board.js';
-import {el,button} from './dom.js';
+import {el,button,asset} from './dom.js';
 import {load,save,legacyProfile,importClassic,settle} from './storage.js';
 import {renderSlots,renderStatistics} from './profile-ui.js';
 import {reward,assist,canAssist,cost,unlocked,refreshAchievements} from './economy.js';
@@ -100,7 +100,7 @@ function library(parent:HTMLElement){
  heading(parent,'Biblioteca','Jocs de taula i estratègia');
  const cards=el('div','grid');
  const glyph:Record<BoardKind,string>={morris:'● ─ ●',c4:'● ● ● ●',chess:'♞',go:'◉',shogi:'王',stratego:'⚑'};
- for(const k of KINDS){const c=button('',()=>{kind=k;if(k==='stratego')mode='bot';navigate('Preparació')},'game-card');const visual=el('div','game-symbol',glyph[k]);const label=el('div','card-label');label.append(el('strong','',LABELS[k]),el('small','','Jugar o practicar'));c.append(visual,label);cards.append(c)}parent.append(cards);
+ for(const k of KINDS){const c=button('',()=>{kind=k;if(k==='stratego')mode='bot';navigate('Preparació')},'game-card');const visual=el('div','game-symbol',k==='stratego'?glyph[k]:'');if(k!=='stratego'){const im=el('img','game-cover');im.src=asset('home/'+k+'_card.jpg');im.alt=LABELS[k];im.loading='lazy';im.onerror=()=>{visual.replaceChildren(document.createTextNode(glyph[k]))};visual.append(im)}const label=el('div','card-label');label.append(el('strong','',LABELS[k]),el('small','','Jugar o practicar'));c.append(visual,label);cards.append(c)}parent.append(cards);
  const arcade=el('section','panel');arcade.append(el('h2','','Arcade'),button('Buscamines · Rescat',()=>navigate('Buscamines'),'primary'),button('Dino Run · Expedició',()=>navigate('Dino Run')));parent.append(arcade);
  const panel=el('section','panel');panel.append(el('h2','','Altres jocs i serveis'),el('p','muted','Les funcions encara no migrades es mantenen disponibles a la versió clàssica.'));
  const links=el('div','row');for(const [title,url] of [['Catan','https://arcaro123.github.io/CORONA-CEGA/catan.html'],['Kronos','https://arcaro123.github.io/CORONA-CEGA/'],['L’Illa Prohibida','https://arcaro123.github.io/ratlla/illa-prohibida/'],['La Selva Prohibida','https://arcaro123.github.io/ratlla/selva-prohibida/']]){const a=el('a','link',title);a.href=url;links.append(a)}panel.append(links);
@@ -202,7 +202,7 @@ function settings(parent:HTMLElement){
 }
 function render(){
  root.replaceChildren();const layout=el('div','layout'),sidebar=el('aside','sidebar'),nav=el('nav','nav'),parent=el('main','content');
- sidebar.append(el('div','brand','♛ RATLLA'));for(const page of ['Biblioteca','Multijugador','Tornejos','Acadèmia','Editor','Historial','Desaments','Estadístiques','Botiga','Assoliments','Configuració'])nav.append(button(page,()=>navigate(page),screen===page?'active':''));
+ const brand=el('div','brand');const logo=el('img');logo.src=asset('home/logo_celestial.png');logo.alt='';brand.append(logo,el('span','','RATLLA'));sidebar.append(brand);for(const page of ['Biblioteca','Multijugador','Tornejos','Acadèmia','Editor','Historial','Desaments','Estadístiques','Botiga','Assoliments','Configuració'])nav.append(button(page,()=>navigate(page),screen===page?'active':''));
  if(game&&screen!=='Partida')nav.append(button('Partida actual',()=>{navigate('Partida');maybeBot()}));
  if(profile.saved&&(!game||game.record.mode==='practice'))nav.append(button('Reprendre partida',()=>resumeRecord(profile.saved!)));
  sidebar.append(el('div','point-balance','♛ '+profile.points+' punts'),nav,el('div','footer','Migració · versió de desenvolupament'));
