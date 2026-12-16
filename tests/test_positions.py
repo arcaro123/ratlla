@@ -86,6 +86,25 @@ try:
     ed.open_editor(app,"go");ed.load_position(app);assert app._ed_draft["kind"]=="chess"
 finally:ed.storage=oldstorage
 assert main.SAVE==initial,"Editor practice changed normal save before coach tests"
+# Two-turn objective: every opponent reply must leave a legal win.
+d,goal,solutions=pos.example("c4","win2")
+assert goal=="win2" and 4 in solutions and not pos.solutions("c4",pos.build(d),"win")
+assert not pos.qualifies("c4",pos.build(d),0,"win2")
+for m in solutions:
+    g=pos.build(d);pos.play("c4",g,m)
+    for reply in pos.moves("c4",g):
+        h=copy.deepcopy(g);pos.play("c4",h,reply)
+        assert pos.solutions("c4",h,"win"),(m,reply)
+ed.open_editor(app,"c4");app._ed_draft=d;app._ed_goal=goal;app._ed_source="Test";app._ed_solution=solutions
+ed.start_practice(app,True)
+ed.submit(app,0);assert app._ed_result is False
+ed.restart(app);ed.submit(app,4)
+assert app._ed_step==2 and app._ed_result is None and app._ac_board.turn==1
+capture(app,"RATLLA_WIN2")
+ed.submit(app,app._ed_solution[0]);assert app._ed_result is True and app._ac_board.winner==1
+ed.restart(app);assert app._ed_step==1 and app._ed_solution==solutions
+click(app,ed.PLAY);assert app._ed_result is True and app._ac_board.winner==1
+assert main.SAVE==initial
 # Personal challenges must use the recorded player's turn and exact legal goals.
 import ratlla_replay as rp
 import ratlla_training as tr
@@ -100,6 +119,9 @@ assert record["moves"]==[1,5,2,5,3,6,6]
 assert tr.adaptive_stage({"moves":0,"best":0})==1
 assert tr.adaptive_stage({"moves":100,"best":80})==5
 assert tr.adaptive_stage({"moves":100,"best":10})==2
+assert tr.observed_focus({"block":{"issue":3,"good":1}})=="defense"
+assert tr.observed_focus({"mate":{"issue":3,"good":1}})=="attack"
+assert tr.observed_focus({"king":{"observed":100},"block":{"issue":1}})=="balanced"
 # Launch from the coach using a controlled archive and restore the whole save.
 try:
     main.SAVE["academy"]=ac.normalize({"coach":True,"archive":[record]},main.SAVE["points"])
