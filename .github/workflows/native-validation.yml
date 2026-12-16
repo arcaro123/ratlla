@@ -1,0 +1,45 @@
+name: RATLLA native validation
+on:
+  push:
+    branches:
+      - migracio-typescript-20261216
+    paths:
+      - 'native/**'
+      - '.github/workflows/native-validation.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: native
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: arcaro123/CORONA-CEGA
+          ref: 0ca3e087bfb9cf6b84bb6d9151fb9badd2e41a5b
+          path: .test-original-server
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund
+      - run: npm test
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:browser
+        env:
+          RATLLA_TEST_SERVER: ../.test-original-server/server/ratlla.js
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ratlla-browser-report
+          path: native/browser-report
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ratlla-native-preview
+          path: native/dist
