@@ -43,6 +43,9 @@ d,goal,solutions=pos.example("c4");assert 0 in solutions and 4 in solutions
 d,goal,solutions=pos.example("c4","defend");assert goal=="defend" and 3 in solutions and 4 not in solutions
 app=main.App()
 ed.open_editor(app,"chess");capture(app,"RATLLA_EDITOR_CHESS")
+click(app,ed.PLAY);assert app._ed_options
+capture(app,"RATLLA_EDITOR_ACTIONS")
+click(app,ed.MODE_CANCEL);assert not app._ed_options
 old=copy.deepcopy(app._ed_draft);app._ed_piece=0;ed.edit_cell(app,52)
 assert app._ed_draft["board"][52]==0;ed.undo(app);assert app._ed_draft==old;ed.undo(app,True);assert app._ed_draft["board"][52]==0
 ed.open_editor(app,"shogi");capture(app,"RATLLA_EDITOR_SHOGI")
@@ -54,9 +57,16 @@ ed.restart(app);ed.submit(app,0);assert app._ed_result is True
 ed.restart(app);ed.submit(app,6);assert app._ed_result is False
 ed.restart(app);ed.submit(app,4);assert app._ed_result is True
 capture(app,"RATLLA_VERIFIED_SUCCESS")
-ed.open_editor(app,"c4");ed.start_practice(app);assert app.state=="academy_custom"
+ed.open_editor(app,"c4");click(app,ed.PLAY);assert app._ed_options
+click(app,ed.MODE_LOCAL);assert app.state=="academy_custom"
 ed.submit(app,3);assert app._ac_board.grid[3][0]==1
 click(app,ed.PLAY);assert app._ac_board.grid[3][0]==0
+ed.open_editor(app,"c4");app._ed_draft=pos.example("c4")[0];ed.own_challenge(app);assert app.state=="academy_verified" and len(app._ed_solution)>=2
+click(app,ed.HINT);click(app,ed.HINT);assert app._ed_hint==2
+ed.open_editor(app,"c4");app._ed_level="easy";ed.start_bot(app);assert app.state=="academy_custom" and app._ed_bot_mode
+ed.submit(app,3);assert app._ac_board.turn!=app._ed_human
+before=app._ac_board.move_count;ed.submit(app,2);assert app._ac_board.move_count==before
+app._ed_due=0;ed.update(app);assert app._ac_board.move_count==before+1 and app._ac_board.turn==app._ed_human
 items=[]
 oldstorage=ed.storage
 try:
