@@ -2,7 +2,7 @@
 import json,time
 import ratlla_home as home
 import ratlla_academy as ac
-from ratlla_ui import screen,button,section,code_panel,status
+from ratlla_ui import screen,button,section,code_panel,status,shade
 STATES=("ratlla_tournament","ratlla_spectator")
 BACK=(24,695,205,40)
 TOUR=(24,520,318,66)
@@ -18,6 +18,53 @@ START=(358,610,318,42)
 PREV=(24,555,100,36)
 NEXT=(576,555,100,36)
 ROWS=tuple((24,265+i*46,652,42) for i in range(6))
+KEYS=tuple((118+i%8*58,340+i//8*52,52,45) for i in range(16))
+EDIT_CANCEL=(118,496,222,42)
+EDIT_OK=(360,496,222,42)
+EDIT_DEL=(430,444,152,38)
+def bracket_slots(t):
+    rounds={2:1,4:2,8:3}[t["count"]]
+    gap=24;w=(652-(rounds-1)*gap)//rounds
+    slots=[]
+    for j in range(rounds):
+        n=t["count"]//(2**(j+1))
+        actual=[m for m in t["matches"] if m["round"]==j+1]
+        for i in range(n):
+            x=24+j*(w+gap);y=255+int((i+.5)*320/n)-38
+            slots.append((j,i,(x,y,w,76),actual[i] if i<len(actual) else None))
+    return slots
+def bracket(p,t,mouse,enabled):
+    slots=bracket_slots(t)
+    for j,i,r,m in slots:
+        if j==0:continue
+        x,y,w,h=r
+        for parent in (2*i,2*i+1):
+            before=next(q[2] for q in slots if q[0]==j-1 and q[1]==parent)
+            xx,yy,ww,hh=before;mid=x-12
+            p.line((xx+ww,yy+hh//2),(mid,yy+hh//2),home.GOLD,1)
+            p.line((mid,yy+hh//2),(mid,y+h//2),home.GOLD,1)
+            p.line((mid,y+h//2),(x,y+h//2),home.GOLD,1)
+    for j,i,r,m in slots:
+        x,y,w,h=r
+        if i==0:p.text("FINAL" if j==({2:1,4:2,8:3}[t["count"]]-1) else "RONDA "+str(j+1),x+w//2,228,13,home.GOLD,"bold",align="center",maxw=w)
+        mine=bool(m and t["seat"] in (m["a"],m["b"]));result=m["result"] if m else None
+        active=bool(m and mine and not result and enabled)
+        p.rect(r,home.ACTIVE if active and home.contains(r,mouse) else home.SIDE,home.GOLD if active else home.LINE)
+        names=[t["players"][m[k]]["name"] for k in ("a","b")] if m else ["Per decidir","Per decidir"]
+        for q,name in enumerate(names):
+            win=bool(result and result["winner"]==m[("a","b")[q]])
+            p.text(name,x+8,y+5+q*23,16,home.GOLD if win else home.IVORY if m else home.MUTED,"bold" if win else "sans",maxw=w-16)
+        p.line((x+7,y+49),(x+w-7,y+49),home.LINE)
+        label=home.TITLES[m["kind"]]+(" · Juga" if active else " · Acabada" if result else " · Pendent") if m else "Pròxima ronda"
+        p.text(label,x+8,y+55,12,home.GOLD if active else home.MUTED,maxw=w-16)
+def edit_overlay(app,p,mouse):
+    shade(online().N["pygame"],p);section(p,(98,230,504,330),"Introdueix el codi")
+    p.text(app._tour_input or "—",350,274,31,home.IVORY,"bold",align="center",maxw=450)
+    for ch,r in zip("0123456789ABCDEF",KEYS):button(p,r,ch,mouse)
+    button(p,EDIT_DEL,"Esborra",mouse);button(p,EDIT_CANCEL,"Cancel·la",mouse);button(p,EDIT_OK,"D'acord",mouse,True,True)
+def input_key(app,ch):
+    cap=12 if app.state=="ratlla_spectator" else 8
+    app._tour_input=(app._tour_input+''.join(c for c in ch.upper() if c in "0123456789ABCDEF"))[:cap]
 def online():
     import ratlla_online
     return ratlla_online
@@ -109,7 +156,9 @@ def draw(app):
             for i,name in enumerate(s["names"]):p.text(name,477,210+i*45,17,home.IVORY,maxw=185)
             p.text("Taules" if s["draw"] else "Guanya "+s["names"][s["winner"]] if s["winner"] is not None else "Torn: "+s["names"][s["turn"]],477,333,15,home.GOLD,maxw=185)
             p.text("Vista de només lectura",24,603,18,home.MUTED)
-        status(p,app._tour_error or ("Connectant…" if app._tour_pending else ""),24,654);button(p,BACK,"Vestíbul",mouse);return
+        status(p,app._tour_error or ("Connectant…" if app._tour_pending else ""),24,654);button(p,BACK,"Vestíbul",mouse)
+        if app._tour_edit:edit_overlay(app,p,mouse)
+        return
     screen(p,"Tornejos privats","Lligues i eliminatòries · Resultats validats","COMPETICIÓ")
     t=app._tour_state
     if not t:
@@ -139,16 +188,17 @@ def draw(app):
             p.text("Classificació",24,190,16,home.GOLD,"bold")
             for i,row in enumerate(t["ranking"]):
                 x=24+(i%2)*330;y=205+(i//2)*15;p.text(row["name"]+" · "+str(row["points"])+" pts",x,y,13,home.IVORY,maxw=315)
-        else:p.text("Els guanyadors avancen a la ronda següent.",24,212,15,home.MUTED)
-        page=app._tour_page;matches=t["matches"][page*6:page*6+6]
-        for m,r in zip(matches,ROWS):
-            names=t["players"];result=m["result"];mine=t["seat"] in (m["a"],m["b"])
-            suffix=" · Taules" if result and result["draw"] else " · "+names[result["winner"]]["name"] if result else " · Juga" if mine else " · Pendent"
-            button(p,r,names[m["a"]]["name"]+" — "+names[m["b"]]["name"]+" | "+home.TITLES[m["kind"]]+suffix,mouse,enabled and mine and not result,not result and mine)
-        button(p,PREV,"Anterior",mouse,page>0);button(p,NEXT,"Següent",mouse,(page+1)*6<len(t["matches"]))
-        p.text(str(page+1)+" / "+str(max(1,(len(t["matches"])+5)//6)),350,562,16,home.MUTED,align="center")
+            page=app._tour_page;matches=t["matches"][page*6:page*6+6]
+            for m,r in zip(matches,ROWS):
+                names=t["players"];result=m["result"];mine=t["seat"] in (m["a"],m["b"])
+                suffix=" · Taules" if result and result["draw"] else " · "+names[result["winner"]]["name"] if result else " · Juga" if mine else " · Pendent"
+                button(p,r,names[m["a"]]["name"]+" — "+names[m["b"]]["name"]+" | "+home.TITLES[m["kind"]]+suffix,mouse,enabled and mine and not result,not result and mine)
+            button(p,PREV,"Anterior",mouse,page>0);button(p,NEXT,"Següent",mouse,(page+1)*6<len(t["matches"]))
+            p.text(str(page+1)+" / "+str(max(1,(len(t["matches"])+5)//6)),350,562,16,home.MUTED,align="center")
+        else:bracket(p,t,mouse,enabled)
     status(p,app._tour_error or ("Connectant…" if app._tour_pending else ""),24,665);button(p,BACK,"Vestíbul",mouse)
     if t and t["status"]!="playing":button(p,(430,695,246,40),"Surt del torneig",mouse,enabled)
+    if app._tour_edit:edit_overlay(app,p,mouse)
 def process(app,events):
     o=online();pg=o.N["pygame"];t=app._tour_state
     for e in events:
@@ -157,10 +207,17 @@ def process(app,events):
             if app._tour_edit:
                 if e.key==pg.K_ESCAPE or e.key==pg.K_RETURN:app._tour_edit=False
                 elif e.key==pg.K_BACKSPACE:app._tour_input=app._tour_input[:-1]
-                else:app._tour_input=(app._tour_input+''.join(c for c in getattr(e,"unicode","").upper() if c in "0123456789ABCDEF"))[:12 if app.state=="ratlla_spectator" else 8]
+                else:input_key(app,getattr(e,"unicode",""))
             elif e.key==pg.K_ESCAPE:o.open_hub(app);return
         if e.type!=pg.MOUSEBUTTONDOWN or e.button!=1:continue
         pos=e.pos
+        if app._tour_edit:
+            if home.contains(EDIT_CANCEL,pos) or home.contains(EDIT_OK,pos):app._tour_edit=False
+            elif home.contains(EDIT_DEL,pos):app._tour_input=app._tour_input[:-1]
+            else:
+                for ch,r in zip("0123456789ABCDEF",KEYS):
+                    if home.contains(r,pos):input_key(app,ch);break
+            continue
         if home.contains(BACK,pos):o.open_hub(app);return
         if app._tour_pending:continue
         if app.state=="ratlla_tournament" and t and t["status"]!="playing" and home.contains((430,695,246,40),pos):request(app,"tournament_leave");return
@@ -184,6 +241,10 @@ def process(app,events):
             if home.contains(READY,pos):request(app,"tournament_ready",{"ready":not t["players"][t["seat"]]["ready"]})
             elif home.contains(START,pos) and t["seat"]==0:request(app,"tournament_start")
         else:
+            if t["format"]=="knockout":
+                for j,i,r,m in bracket_slots(t):
+                    if m and home.contains(r,pos) and t["seat"] in (m["a"],m["b"]) and not m["result"]:request(app,"tournament_match",{"match":m["id"]});return
+                continue
             if home.contains(PREV,pos):app._tour_page=max(0,app._tour_page-1)
             elif home.contains(NEXT,pos) and (app._tour_page+1)*6<len(t["matches"]):app._tour_page+=1
             else:
