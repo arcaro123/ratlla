@@ -137,8 +137,13 @@ def own_challenge(app):
                 app._ed_goal=goal;app._ed_solution=sol;app._ed_source="Posició personalitzada";start_practice(app,True);return
         raise ValueError("No s’ha trobat cap objectiu tàctic verificable.")
     except ValueError as e:app._ed_options=False;app._ed_msg=str(e)
+def practice_progress():
+    """Read academy access without initializing or persisting the normal save."""
+    save=ac.A["SAVE"]
+    return ac.normalize(save.get("academy"),save.get("points",0))
+
 def analyse(app):
-    if not ac.progress()["coach"]:app._ed_options=False;app._ed_msg="Necessites desbloquejar l’entrenador.";return
+    if not practice_progress()["coach"]:app._ed_options=False;app._ed_msg="Necessites desbloquejar l’entrenador.";return
     if app._ed_draft["kind"]=="stratego":app._ed_options=False;app._ed_msg="Anàlisi amb informació oculta encara no disponible.";return
     try:
         k=app._ed_draft["kind"];g=pos.build(app._ed_draft)
@@ -150,7 +155,7 @@ def example(app,archive=False):
     try:
         k=app._ed_draft["kind"]
         if archive:
-            items=[r for r in ac.progress()["archive"] if r.get("kind")==k]
+            items=[r for r in practice_progress()["archive"] if r.get("kind")==k]
             if not items:raise ValueError("Encara no tens partides d’aquest joc a l’historial.")
             d,goal,solutions=pos.archive_challenge(items[-1])
         else:d,goal,solutions=pos.example(k,"defend" if k=="c4" and getattr(app,"_ed_defend",False) else "win")
@@ -237,7 +242,7 @@ def draw(app):
             button(p,MODE_LOCAL,"Partida local",mouse,True,True)
             button(p,MODE_BOT,"Juga contra la IA",mouse)
             button(p,MODE_GOAL,"Converteix-la en repte",mouse)
-            button(p,MODE_ANALYSIS,"Analitza amb l’entrenador",mouse,k!="stratego" and ac.progress()["coach"])
+            button(p,MODE_ANALYSIS,"Analitza amb l’entrenador",mouse,k!="stratego" and practice_progress()["coach"])
             button(p,MODE_DIFF,"Dificultat IA: "+ac.DIFF_LABELS[app._ed_level],mouse)
             button(p,MODE_CANCEL,"Cancel·la",mouse)
         return
