@@ -42,6 +42,7 @@ jobs:
             rm "$file"
           done < <(find "$stage/assets" -type f -iname '*.wav' -print0)
           sed -i 's/\.wav/\.ogg/g' "$stage/ratlla_audio.py"
+          python tools/optimize_web_assets.py "$stage/assets" "$RUNNER_TEMP/ratlla-assets.json"
           python -m py_compile "$stage"/*.py
           find "$stage" -type d -name __pycache__ -prune -exec rm -rf {} +
       - name: Prova les activitats i l'entrenador
