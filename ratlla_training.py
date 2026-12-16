@@ -46,6 +46,34 @@ def weak(p):
     if min(a,d)>=85:return "balanced"
     return "defense" if d<=a else "attack"
 
+def adaptive_stage(p):
+    """Increase search depth only when enough decisions have been observed."""
+    n=p["moves"]
+    if n<12:return 1
+    quality=p["best"]/max(1,n)
+    if n>=80 and quality>=.75:return 5
+    if n>=40 and quality>=.60:return 4
+    if n>=24 and quality>=.45:return 3
+    return 2
+
+def personal_challenge(app):
+    import ratlla_positions as positions
+    import ratlla_editor as editor
+    k=app._ac_kind
+    if not ac.progress()["coach"]:return
+    records=[r for r in reversed(ac.progress()["archive"]) if r.get("kind")==k and r.get("side") is not None][:3]
+    deadline=time.monotonic()+.65
+    for record in records:
+        if time.monotonic()>=deadline:break
+        try:d,goal,solutions,n=positions.missed_challenge(record,deadline)
+        except (ValueError,TypeError,KeyError,AttributeError,IndexError):continue
+        editor.open_editor(app,k)
+        app._ed_draft=d;app._ed_goal=goal;app._ed_solution=solutions
+        app._ed_source="La teva partida · jugada "+str(n)
+        editor.start_practice(app,True)
+        return
+    app._tr_challenge_notice="No hi ha cap repte verificat a les últimes partides."
+
 def flip(k,g):
     h=copy.deepcopy(g)
     if k=="morris":h.turn="B" if h.turn=="W" else "W";h.selected_point=None
@@ -235,6 +263,8 @@ def start(app):
     app._ac_rank=[];app._tr_notes=[]
     app._tr_lesson=None;app._tr_review=False;app._tr_review_best=False;app._tr_resume=False
     app._tr_before=copy.deepcopy(profile(k))
+    app._tr_stage=adaptive_stage(app._tr_before)
+    app._tr_challenge_notice=""
     app._tr_human=app._ac_board.turn
     # Alternate which side the player controls across completed sessions.
     if profile(k)["games"]%2:app._tr_human=flip(k,app._ac_board).turn
@@ -300,7 +330,7 @@ def update_training(app):
     if g.winner or g.draw:finish(app);return
     if g.turn==app._tr_human:return
     if time.monotonic()<app._tr_ready:return
-    ranked=ac.rank(k,g,True,False,2)
+    ranked=ac.rank(k,g,True,False,getattr(app,"_tr_stage",2))
     m=adaptive_move(k,g,ranked,profile(k))
     if m is None:
         if k=="go":g.pass_move(g.turn);app._tr_last=None
@@ -341,7 +371,7 @@ def draw_report(app,p,mouse,session=False):
     else:
         for i,(game,r) in enumerate(zip(GAMES,TABS)):
             ac.btn(p,r,{"chess":"Escacs","c4":"4 en ratlla","morris":"3 en ratlla","go":"Go","shogi":"Shogi"}[game],mouse,True,game==k)
-    p.text(str(rec["games"])+" partides · "+str(rec["moves"])+" jugades · "+str(rec["best"])+" òptimes",24,168,18,MUTED,maxw=652)
+    p.text(str(rec["games"])+" partides · "+str(rec["moves"])+" jugades · "+str(rec["best"])+" òptimes · Nivell "+str(adaptive_stage(rec))+"/5",24,168,18,MUTED,maxw=652)
     meter(p,"ATAC",rec,"attack_good","attacks",24,204)
     meter(p,"DEFENSA",rec,"defense_good","defenses",358,204)
     advice=ADVICE[k]
@@ -361,8 +391,11 @@ def draw_report(app,p,mouse,session=False):
         ac.btn(p,REPORT_BACK,"Torna a l'entrenador",mouse)
         ac.btn(p,REPORT_PLAY,"Una altra partida",mouse,True,True)
     else:
-        ac.btn(p,(24,646,318,42),"Juga contra l'entrenador",mouse,True,True)
-        ac.btn(p,(358,646,318,42),"Revisa les meves partides",mouse,True,True)
+        ac.btn(p,(24,646,210,42),"Entrenament",mouse,True,True)
+        ac.btn(p,(245,646,210,42),"Repta els teus errors",mouse,True,True)
+        ac.btn(p,(466,646,210,42),"Revisa partides",mouse,True,True)
+        if getattr(app,"_tr_challenge_notice",""):
+            p.text(app._tr_challenge_notice,24,630,13,MUTED,maxw=652)
         ac.btn(p,BACK,"Acadèmia",mouse)
         p.text({"attack":"Prioritat: atac","defense":"Prioritat: defensa","balanced":"Perfil en aprenentatge"}[focus],670,704,18,MUTED,align="right")
 
@@ -470,9 +503,10 @@ def process_training(app,events):
         if app.state=="academy_coach":
             if contains(BACK,pos):app.state="academy";return
             for k,r in zip(GAMES,TABS):
-                if contains(r,pos):app._ac_kind=k;return
-            if contains((24,646,318,42),pos):start(app);return
-            if contains((358,646,318,42),pos):
+                if contains(r,pos):app._ac_kind=k;app._tr_challenge_notice="";return
+            if contains((24,646,210,42),pos):start(app);return
+            if contains((245,646,210,42),pos):personal_challenge(app);return
+            if contains((466,646,210,42),pos):
                 from ratlla_replay import open_library
                 open_library(app);return
         elif app.state=="academy_report":
