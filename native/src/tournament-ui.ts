@@ -1,5 +1,5 @@
 import {el,button} from './dom.js';
-import {KINDS,LABELS,type BoardKind} from './types.js';
+import {ONLINE_KINDS,LABELS,type BoardKind} from './types.js';
 import {call,NetError,requestId,readSession,saveSession} from './online.js';
 import {readTournament,saveTournament,validTournamentCode,validateConfig,eligible,champions,matchSession,type Tournament,type TournamentConfig} from './tournaments.js';
 let stop:(()=>void)|null=null;
@@ -45,7 +45,7 @@ export function renderTournament(parent:HTMLElement,openMatch:()=>void,back:()=>
     choices('Participants',config.format==='league'?[2,3,4,5,6,7,8]:[2,4,8],config.count,v=>{config.count=v;config.botCount=Math.min(config.botCount,v-1)}),
     choices('Bots',Array.from({length:config.count},(_,i)=>i),config.botCount,v=>{config.botCount=v}),
     choices('Rellotge',[0,5,10,20],config.clockMinutes,v=>{config.clockMinutes=v},v=>v?v+' min':'Sense límit'));
-   const games=el('div','row');for(const k of KINDS){const selected=config.games.includes(k);games.append(button(LABELS[k],()=>{config.games=selected?config.games.filter(g=>g!==k):[...config.games,k];render()},selected?'active':''))}
+   const games=el('div','row');for(const k of ONLINE_KINDS){const selected=config.games.includes(k);games.append(button(LABELS[k],()=>{config.games=selected?config.games.filter(g=>g!==k):[...config.games,k];render()},selected?'active':''))}
    body.append(el('h3','','Jocs de la competició'),games,button('Crear competició',()=>enter('tournament_create'),'primary',busy),el('h2','','Entrar en una competició'),code,button('Entrar amb codi',()=>enter('tournament_join'),'',busy));return
   }
   const t=state;
