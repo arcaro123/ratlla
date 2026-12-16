@@ -92,7 +92,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: arcaro123/CORONA-CEGA
-          ref: 8930ee7ea737de706c753460f0a1ba2505256f89
+          ref: 17274d21c9219cd45696d4a33748a4ead45187e5
           path: .ratlla-test-server
       - name: Validate HTTP rooms and exact client/server parity
         run: |
