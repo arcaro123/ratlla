@@ -25,7 +25,7 @@ export class Game {
     if(!r||!Array.isArray(r.moves)||r.moves.length>1000||r.initial.kind!==r.kind)throw Error('Partida no vàlida');
     const g=new Game(r.kind,r.mode,r.difficulty,r.initial);
     for(const m of r.moves)if(!g.play(m))throw Error('Historial no vàlid');
-    g.record.date=r.date;return g;
+    g.record.date=r.date;g.record.assisted=r.assisted===true;g.record.hinted=r.hinted===true;return g;
   }
 }
 export {initial,legalMoves,move};
