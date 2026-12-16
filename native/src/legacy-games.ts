@@ -2,7 +2,7 @@ import {Game,initial,move} from './engine.js';
 import {type BoardKind,type Position,type GameRecord,type Move} from './types.js';
 type Dict=Record<string,unknown>;
 function object(v:unknown):Dict{if(!v||typeof v!=='object'||Array.isArray(v))throw Error('Diccionari incorrecte');return v as Dict}
-function decode(v:unknown,depth=0):unknown{
+export function decode(v:unknown,depth=0):unknown{
  if(depth>32)throw Error('Desament massa profund');
  if(Array.isArray(v))return v.map(x=>decode(x,depth+1));
  if(v&&typeof v==='object'){
