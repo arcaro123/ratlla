@@ -1,3 +1,4 @@
+import {searchPosition} from './search.js';
 import {strategoChoose} from './stratego.js';
 import {legalMoves,move,tournamentBot} from './rules.js';
 import type {Position,Move,Difficulty} from './types.js';
@@ -6,7 +7,7 @@ export function choose(p:Position,difficulty:Difficulty,random=Math.random):Move
   const sample=<T>(a:T[]):T=>a[Math.min(a.length-1,Math.floor(random()*a.length))];
   if(difficulty==='easy'&&random()<.45)return sample(legal);
   if(p.kind==='stratego')return strategoChoose(p,difficulty,random);
-  if(p.kind!=='c4')return tournamentBot(p,random)??sample(legal);
+  if(p.kind!=='c4')return searchPosition(p,difficulty,random);
   const started=performance.now(),budget=difficulty==='impossible'?350:difficulty==='hard'?150:55;
   const side=p.side,order=[3,2,4,1,5,0,6];
   let expired=false;
