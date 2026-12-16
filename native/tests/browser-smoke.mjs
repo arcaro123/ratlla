@@ -26,9 +26,9 @@ try{
  const nav=name=>page.locator('nav').getByRole('button',{name,exact:true}).click();
  const button=name=>page.locator('main').getByRole('button',{name,exact:true});
  const started=performance.now();await page.goto(url);await page.locator('.game-card').first().waitFor();metrics.libraryReadyMs=Math.round(performance.now()-started);
- assert.equal(await page.locator('.game-card').count(),13);
- assert.equal(await page.locator('.board-library .game-card').count(),6);
- assert.deepEqual(await page.locator('.library-grid').evaluateAll(grids=>grids.map(g=>getComputedStyle(g).gridTemplateColumns.split(' ').length)),[3,3,3]);
+ assert.equal(await page.locator('.game-card').count(),14);
+ assert.equal(await page.locator('.board-library .game-card').count(),7);
+ assert.deepEqual(await page.locator('.library-grid').evaluateAll(grids=>grids.map(g=>getComputedStyle(g).gridTemplateColumns.split(' ').length)),[4,4,4]);
  assert.ok(await page.locator('.game-card').evaluateAll(cards=>cards.every(c=>getComputedStyle(c).borderTopWidth==='1px'&&getComputedStyle(c).borderTopColor==='rgb(0, 0, 0)')));
  for(const image of await page.locator('.game-cover').all()){await image.scrollIntoViewIfNeeded();await image.evaluate(im=>im.decode())}
  await page.evaluate(()=>scrollTo(0,0));
@@ -48,6 +48,7 @@ try{
   if(i===3){await page.locator('.board .cell').nth(40).click();assert.equal(await page.locator('.board .cell.occupied').count(),1)}
   await page.screenshot({path:resolve(reportDir,'board-'+i+'.png'),fullPage:true});console.log('Board '+i+' OK');
  }
+ await nav('Biblioteca');await button('Quoridor').click();assert.equal(await page.locator('.q-cell').count(),81);await button('Dos jugadors').click();await page.locator('.q-cell').nth(67).click();assert.ok((await page.locator('.q-cell').nth(67).getAttribute('class')).includes('white'));await button('Mur horitzontal').click();await page.locator('.q-wall-target').first().click();assert.equal(await page.locator('.q-wall').count(),1);
  await nav('Biblioteca');await button('Buscamines · Rescat').click();
  const first=page.locator('.mine-cell').first();await first.evaluate(e=>{e.dataset.smoke='original'});await first.click();assert.equal(await first.getAttribute('data-smoke'),'original');assert.ok(await page.locator('.mine-cell.opened').count()>0);
  await nav('Biblioteca');await button('Dino Run · Expedició').click();await page.locator('canvas').waitFor();await button('Salta').click();metrics.dino=await page.evaluate(()=>new Promise(resolve=>{let start=0,last=0,frames=0;const dt=[];function frame(now){if(!start){start=now;last=now} else{dt.push(now-last);last=now;frames++}if(now-start>=900){const sorted=dt.slice().sort((a,b)=>a-b);resolve({sampleMs:Math.round(now-start),rafFps:Math.round(frames*1000/(now-start)*10)/10,p95FrameMs:Math.round(sorted[Math.floor((sorted.length-1)*.95)]*10)/10})}else requestAnimationFrame(frame)}requestAnimationFrame(frame)}));await button('Pausa').click();assert.ok(await button('Reprendre').isVisible());await page.screenshot({path:resolve(reportDir,'dino.png'),fullPage:true});console.log('Arcade OK');

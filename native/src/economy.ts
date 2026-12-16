@@ -13,7 +13,7 @@ export function economy(raw:Partial<Economy>|null=null):Economy{
  const owned={} as Economy['owned'],equipped={} as Economy['equipped'];
  for(const tab of Object.keys(DEFAULTS) as CosmeticTab[]){const ids=CATALOG.filter(c=>c.tab===tab).map(c=>c.id);const list=raw?.owned?.[tab];owned[tab]=[...new Set([DEFAULTS[tab],...(Array.isArray(list)?list.filter(x=>ids.includes(x)):[])])];const eq=raw?.equipped?.[tab];equipped[tab]=eq&&owned[tab].includes(eq)?eq:DEFAULTS[tab]}
  const results:Economy['results']={},streaks:Economy['streaks']={},bestStreaks:Economy['bestStreaks']={};
- for(const k of KINDS)for(const d of LEVELS){const key=k+':'+d,r=raw?.results?.[key];results[key]=[num(r?.[0]),num(r?.[1]),num(r?.[2])];streaks[key]=num(raw?.streaks?.[key]);bestStreaks[key]=Math.max(streaks[key],num(raw?.bestStreaks?.[key]))}
+ for(const k of [...KINDS,'quoridor'])for(const d of LEVELS){const key=k+':'+d,r=raw?.results?.[key];results[key]=[num(r?.[0]),num(r?.[1]),num(r?.[2])];streaks[key]=num(raw?.streaks?.[key]);bestStreaks[key]=Math.max(streaks[key],num(raw?.bestStreaks?.[key]))}
  const a=raw?.arcade;
  return {points:num(raw?.points),owned,equipped,items:{hints:num(raw?.items?.hints,99),undos:num(raw?.items?.undos,99),double:num(raw?.items?.double,99)},results,streaks,bestStreaks,cleanWins:num(raw?.cleanWins),achievements:Array.isArray(raw?.achievements)?[...new Set(raw.achievements.filter(x=>typeof x==='string'))]:[],arcade:{runs:num(a?.runs),coins:num(a?.coins),time:num(a?.time),sprint:num(a?.sprint),expedition:num(a?.expedition),best:num(a?.best),mines:Object.fromEntries(['mine_easy','mine_normal','mine_hard','mine_classic','mine_quick','mine_treasure'].map(k=>[k,num(a?.mines?.[k])]))}}
 }

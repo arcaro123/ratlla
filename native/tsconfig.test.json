@@ -23,6 +23,8 @@
     "src/legacy.ts",
     "src/search.ts",
     "src/training.ts",
-    "src/legacy-games.ts"
+    "src/legacy-games.ts",
+    "src/quoridor.ts",
+    "src/ranks.ts"
   ]
 }
