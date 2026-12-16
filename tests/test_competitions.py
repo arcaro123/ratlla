@@ -40,7 +40,11 @@ try:
     click(app,c.CLOCK);assert app._tour_clock==20
     click(app,c.CLOCK);assert app._tour_clock==0
     click(app,c.CLOCK);assert app._tour_clock==5
+    click(app,c.GAME_ROWS[o.KINDS.index("chess")]);assert app._tour_games==["c4"]
+    click(app,c.BOTS);assert app._tour_bots==1
+    click(app,c.GAME_ROWS[o.KINDS.index("chess")]);assert app._tour_bots==0
     click(app,c.CREATE);assert browser.sent[-1][0].endswith("/tournament_create")
+    assert browser.sent[-1][1]["botCount"]==0
     assert browser.sent[-1][1]["count"]==4 and len(browser.sent[-1][1]["games"])==2
     assert browser.sent[-1][1]["clockMinutes"]==5
     players=[{"name":n,"ready":True} for n in ("Alzina","Roure","Faig","Pi")]
