@@ -1,15 +1,15 @@
 import {board} from './board.js';
 import {el,button} from './dom.js';
 import {draft,normalize,place,encode,decode} from './editor.js';
-import {KINDS,LABELS,type BoardKind,type Position,type Side} from './types.js';
+import {ONLINE_KINDS,LABELS,type BoardKind,type Position,type Side} from './types.js';
 let p=draft('c4'),piece=1;
-const names:Record<BoardKind,string[]>={c4:['Fitxa'],morris:['Fitxa'],go:['Pedra'],chess:['Peó','Cavall','Alfil','Torre','Reina','Rei'],shogi:['Peó','Llança','Cavall','Plata','Or','Alfil','Torre','Rei','Peó promocionat','Llança promocionada','Cavall promocionat','Plata promocionada','Alfil promocionat','Torre promocionada'],stratego:['Bandera','Espia','Explorador','Miner','Sergent','Tinent','Capità','Major','Coronel','General','Mariscal','Bomba']};
+const names:Record<BoardKind,string[]>={c4:['Fitxa'],morris:['Fitxa'],go:['Pedra'],chess:['Peó','Cavall','Alfil','Torre','Reina','Rei'],shogi:['Peó','Llança','Cavall','Plata','Or','Alfil','Torre','Rei','Peó promocionat','Llança promocionada','Cavall promocionat','Plata promocionada','Alfil promocionat','Torre promocionada'],quoridor:['Peó'],stratego:['Bandera','Espia','Explorador','Miner','Sergent','Tinent','Capità','Major','Coronel','General','Mariscal','Bomba']};
 export function renderEditor(parent:HTMLElement,onPlay:(p:Position)=>void,back:()=>void){
  const layout=el('div','match'),surface=el('section','panel'),tools=el('section','panel'),row=el('div','row'),message=el('p','notice','Tria un joc i col·loca les peces.'),code=el('textarea');
  code.rows=3;code.placeholder='Codi de posició RN1-…';code.setAttribute('aria-label','Codi de posició');
  const picker=el('select');picker.setAttribute('aria-label','Peça a col·locar');
  function refresh(){
-  row.replaceChildren();for(const k of KINDS)row.append(button(LABELS[k],()=>{p=draft(k);piece=1;refresh()},p.kind===k?'active':''));
+  row.replaceChildren();for(const k of ONLINE_KINDS)row.append(button(LABELS[k],()=>{p=draft(k);piece=1;refresh()},p.kind===k?'active':''));
   picker.replaceChildren();const options:[number,string][]=[[0,'Esborrar']];
   const signed=['chess','shogi','stratego'].includes(p.kind);
   for(const s of [1,-1])for(let i=0;i<names[p.kind].length;i++)options.push([signed?s*(i+1):s===1?1:2,(s===1?'Jugador 1':'Jugador 2')+' · '+names[p.kind][i]]);
