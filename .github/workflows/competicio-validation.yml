@@ -72,6 +72,7 @@ jobs:
           RATLLA_TOUR_BRACKET: ${{ runner.temp }}/ratlla-tour-bracket.png
           RATLLA_SPECTATOR: ${{ runner.temp }}/ratlla-spectator.png
           RATLLA_EDITOR_CHESS: ${{ runner.temp }}/ratlla-editor-chess.png
+          RATLLA_EDITOR_ACTIONS: ${{ runner.temp }}/ratlla-editor-actions.png
           RATLLA_EDITOR_SHOGI: ${{ runner.temp }}/ratlla-editor-shogi.png
           RATLLA_EDITOR_STRATEGO: ${{ runner.temp }}/ratlla-editor-stratego.png
           RATLLA_VERIFIED: ${{ runner.temp }}/ratlla-verified.png
@@ -112,6 +113,7 @@ jobs:
             ${{ runner.temp }}/ratlla-tour-bracket.png
             ${{ runner.temp }}/ratlla-spectator.png
             ${{ runner.temp }}/ratlla-editor-chess.png
+            ${{ runner.temp }}/ratlla-editor-actions.png
             ${{ runner.temp }}/ratlla-editor-shogi.png
             ${{ runner.temp }}/ratlla-editor-stratego.png
             ${{ runner.temp }}/ratlla-verified.png
