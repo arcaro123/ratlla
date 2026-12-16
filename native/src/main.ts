@@ -8,11 +8,13 @@ import {renderTournament,stopTournament} from './tournament-ui.js';
 import {board,hand} from './board.js';
 import {el,button} from './dom.js';
 import {load,save} from './storage.js';
+import {reward,assist,canAssist,cost,unlocked,refreshAchievements} from './economy.js';
+import {applyCosmetics,renderShop,renderAchievements} from './shop-ui.js';
 import {loadCoach,saveCoach,emptySkill,stage,focus,grade,lesson,missed,winningMoves,captureMoves,type Exercise} from './coach.js';
 import {KINDS,LABELS,sameMove,type BoardKind,type Difficulty,type Move,type GameRecord,type Position} from './types.js';
 
 const root=document.querySelector<HTMLElement>('#app')!;
-const profile=load();
+const profile=load();applyCosmetics(profile);
 const coach=loadCoach();let coachKind:BoardKind='c4',challenge:Exercise|null=null,challengeDone=false,challengeHelp=false,challengeStep=0;let challengeChoices:Move[]=[];
 const levels:Record<Difficulty,string>={easy:'Fàcil',medium:'Normal',hard:'Difícil',impossible:'Impossible'};
 let screen='Biblioteca',kind:BoardKind='c4',difficulty:Difficulty='medium',mode:GameRecord['mode']='local';
@@ -35,6 +37,7 @@ function status(g:Game){
 function active(){return screen==='Partida'&&game!==null}
 function requestAI(isHint=false){
  if(!active()||!game||busy||game.record.finished)return;
+ if(isHint&&(hint!==undefined||!canAssist(profile,game.record,'hints')))return;
  const current=game, id=++request;busy=true;notice=isHint?'Analitzant la posició…':'El rival està pensant…';render();
  try{worker=new Worker(new URL('./ai.worker.ts',import.meta.url),{type:'module'});
  const fail=()=>{if(id!==request)return;cancel();notice='No s’ha pogut completar l’anàlisi. Torna-ho a intentar.';render()};
@@ -43,7 +46,7 @@ function requestAI(isHint=false){
   if(id!==request||e.data.id!==id||game!==current||!active())return;
   const m=e.data.move;cancel();
   if(e.data.error||m===undefined||!current.legal().some(x=>sameMove(x,m))){notice='No hi ha cap suggeriment vàlid.';render();return}
-  if(isHint){hint=m;notice=m===null?'Suggeriment: passa el torn.':'Suggeriment marcat al tauler.';render()}
+  if(isHint){if(!assist(profile,current.record,'hints')){notice='Punts insuficients.';render();return}if(current.record.mode!=='practice'){profile.saved=structuredClone(current.record);persist()}hint=m;notice=m===null?'Suggeriment: passa el torn.':'Suggeriment marcat al tauler.';render()}
   else apply(m);
  };
  worker.postMessage({id,position:current.position,difficulty:isHint?'hard':current.record.difficulty});
@@ -69,7 +72,7 @@ function apply(m:Move){
  if(!game.play(m))return;
  source=null;hint=undefined;notice='';
  if(game.record.mode!=='practice'){
-  if(game.record.finished&&!recorded){profile.records.push(structuredClone(game.record));profile.records=profile.records.slice(-100);profile.saved=null;recorded=true}
+  if(game.record.finished&&!recorded){const earned=reward(profile,game.record,game.position);notice=earned?'+'+earned+' punts':status(game);profile.records.push(structuredClone(game.record));profile.records=profile.records.slice(-100);profile.saved=null;recorded=true}
   else if(!game.record.finished)profile.saved=structuredClone(game.record);
   persist();
  }
@@ -104,8 +107,8 @@ function library(parent:HTMLElement){
 }
 function setup(parent:HTMLElement){
  heading(parent,LABELS[kind],'Configura la partida');const panel=el('section','panel');
- panel.append(el('h2','','Modalitat'));const row=el('div','row');for(const [m,name] of [['local','Dos jugadors'],['bot','Contra la IA'],['practice','Pràctica lliure']] as const)row.append(button(name,()=>{mode=m;render()},mode===m?'active':'',kind==='stratego'&&m!=='bot'));panel.append(row);
- panel.append(el('h2','','Dificultat'));const l=el('div','row');for(const d of Object.keys(levels) as Difficulty[])l.append(button(levels[d],()=>{difficulty=d;render()},difficulty===d?'active':''));panel.append(l,button('Començar partida',()=>{if(kind==='stratego'){formation=new Game(kind,'bot',difficulty);formationSource=null;navigate('Formació')}else start(kind,mode,difficulty)},'primary'));parent.append(panel)
+ panel.append(el('h2','','Modalitat'));const row=el('div','row');for(const [m,name] of [['local','Dos jugadors'],['bot','Contra la IA'],['practice','Pràctica lliure']] as const)row.append(button(name,()=>{mode=m;if(m==='bot'&&!unlocked(profile,difficulty))difficulty='hard';render()},mode===m?'active':'',kind==='stratego'&&m!=='bot'));panel.append(row);
+ panel.append(el('h2','','Dificultat'));const l=el('div','row');for(const d of Object.keys(levels) as Difficulty[])l.append(button(levels[d]+(mode==='bot'&&!unlocked(profile,d)?' · 2000 punts':''),()=>{difficulty=d;render()},difficulty===d?'active':'',mode==='bot'&&!unlocked(profile,d)));panel.append(l,button('Començar partida',()=>{if((kind==='stratego'||mode==='bot')&&!unlocked(profile,difficulty)){difficulty='hard';render();return}if(kind==='stratego'){formation=new Game(kind,'bot',difficulty);formationSource=null;navigate('Formació')}else start(kind,mode,difficulty)},'primary'));parent.append(panel)
 }
 function setupFormation(parent:HTMLElement){
  if(!formation){setup(parent);return}
@@ -138,9 +141,9 @@ function match(parent:HTMLElement){
   tools.append(button('Pista',()=>{challengeHelp=true;hint=challengeChoices[0];notice='Observa la casella marcada.';render()},'',locked),button('Resoldre',()=>{if(!challenge)return;challengeHelp=true;if(challengeChoices.length)apply(challengeChoices[0])},'',locked),button('Tornar a intentar',()=>{if(challenge)startChallenge(challenge)}),button('Acadèmia',()=>navigate('Acadèmia')));
   layout.append(surface,tools);parent.append(layout);return
  }
- tools.append(button('Demanar pista',()=>requestAI(true),'',locked));
+ tools.append(button('Demanar pista · '+(profile.items.hints&&g.record.mode!=='practice'?'1 ús':cost(g.record,'hints')+' punts'),()=>requestAI(true),'',locked||hint!==undefined||!canAssist(profile,g.record,'hints')));
  if(g.record.mode==='bot'&&g.position.side===1&&!busy&&!g.record.finished)tools.append(button('Reintentar IA',()=>requestAI()));
- if(!recorded)tools.append(button('Desfer jugada',()=>{cancel();if(!g.undo())return;if(g.record.mode==='bot'&&g.position.side===1)g.undo();source=null;hint=undefined;notice='';if(g.record.mode!=='practice'){profile.saved=structuredClone(g.record);persist()}render();maybeBot()},'',!g.record.moves.length));
+ if(!recorded)tools.append(button('Desfer jugada · '+(profile.items.undos&&g.record.mode!=='practice'?'1 ús':cost(g.record,'undos')+' punts'),()=>{if(!canAssist(profile,g.record,'undos'))return;cancel();if(!g.undo())return;assist(profile,g.record,'undos');if(g.record.mode==='bot'&&g.position.side===1)g.undo();source=null;hint=undefined;notice='';if(g.record.mode!=='practice'){profile.saved=structuredClone(g.record);persist()}render();maybeBot()},'',!g.record.moves.length||!canAssist(profile,g.record,'undos')));
  tools.append(button('Reiniciar',()=>{if(g.record.mode==='practice'){practicePosition(g.record.initial);return}if(g.record.kind==='stratego'){formation=new Game('stratego','bot',g.record.difficulty);formationSource=null;navigate('Formació')}else start(g.record.kind,g.record.mode,g.record.difficulty)}),button('Tornar a la biblioteca',()=>navigate('Biblioteca')));
  layout.append(surface,tools);parent.append(layout);
 }
@@ -190,11 +193,11 @@ function settings(parent:HTMLElement){
 }
 function render(){
  root.replaceChildren();const layout=el('div','layout'),sidebar=el('aside','sidebar'),nav=el('nav','nav'),parent=el('main','content');
- sidebar.append(el('div','brand','♛ RATLLA'));for(const page of ['Biblioteca','Multijugador','Tornejos','Acadèmia','Editor','Historial','Estadístiques','Configuració'])nav.append(button(page,()=>navigate(page),screen===page?'active':''));
+ sidebar.append(el('div','brand','♛ RATLLA'));for(const page of ['Biblioteca','Multijugador','Tornejos','Acadèmia','Editor','Historial','Estadístiques','Botiga','Assoliments','Configuració'])nav.append(button(page,()=>navigate(page),screen===page?'active':''));
  if(game&&screen!=='Partida')nav.append(button('Partida actual',()=>{navigate('Partida');maybeBot()}));
  if(!game&&profile.saved)nav.append(button('Reprendre partida',()=>{try{cancel();challenge=null;game=Game.restore(profile.saved!);kind=game.record.kind;mode=game.record.mode;difficulty=game.record.difficulty;recorded=game.record.finished;source=null;hint=undefined;navigate('Partida');maybeBot()}catch{notice='No s’ha pogut recuperar la partida.';render()}}));
- sidebar.append(nav,el('div','footer','Migració · versió de desenvolupament'));
- switch(screen){case 'Preparació':setup(parent);break;case 'Formació':setupFormation(parent);break;case 'Partida':match(parent);break;case 'Dino Run':heading(parent,'Dino Run','Expedició · arcade');renderDino(parent,()=>navigate('Biblioteca'),points=>{profile.points+=points;persist()});break;case 'Buscamines':heading(parent,'Buscamines','Rescat · sis modalitats');renderMines(parent,()=>navigate('Biblioteca'),points=>{profile.points+=points;persist()});break;case 'Multijugador':heading(parent,'Multijugador','Sales privades i espectadors');renderOnline(parent,()=>navigate('Biblioteca'),()=>navigate('Tornejos'));break;case 'Tornejos':heading(parent,'Tornejos privats','Lligues i eliminatòries de 2 a 8 participants');renderTournament(parent,()=>navigate('Multijugador'),()=>navigate('Biblioteca'));break;case 'Editor':heading(parent,'Editor de taulers','Crea, valida i comparteix posicions de pràctica.');renderEditor(parent,practicePosition,()=>navigate('Acadèmia'));break;case 'Acadèmia':academy(parent);break;case 'Historial':history(parent);break;case 'Repetició':playback(parent);break;case 'Estadístiques':statistics(parent);break;case 'Configuració':settings(parent);break;default:library(parent)}
+ sidebar.append(el('div','point-balance','♛ '+profile.points+' punts'),nav,el('div','footer','Migració · versió de desenvolupament'));
+ switch(screen){case 'Preparació':setup(parent);break;case 'Formació':setupFormation(parent);break;case 'Partida':match(parent);break;case 'Dino Run':heading(parent,'Dino Run','Expedició · arcade');renderDino(parent,()=>navigate('Biblioteca'),points=>{profile.points+=points;persist()});break;case 'Buscamines':heading(parent,'Buscamines','Rescat · sis modalitats');renderMines(parent,()=>navigate('Biblioteca'),points=>{profile.points+=points;persist()});break;case 'Multijugador':heading(parent,'Multijugador','Sales privades i espectadors');renderOnline(parent,()=>navigate('Biblioteca'),()=>navigate('Tornejos'));break;case 'Tornejos':heading(parent,'Tornejos privats','Lligues i eliminatòries de 2 a 8 participants');renderTournament(parent,()=>navigate('Multijugador'),()=>navigate('Biblioteca'));break;case 'Editor':heading(parent,'Editor de taulers','Crea, valida i comparteix posicions de pràctica.');renderEditor(parent,practicePosition,()=>navigate('Acadèmia'));break;case 'Acadèmia':academy(parent);break;case 'Historial':history(parent);break;case 'Repetició':playback(parent);break;case 'Estadístiques':statistics(parent);break;case 'Botiga':heading(parent,'Botiga','Personalitza RATLLA amb punts de joc');renderShop(parent,profile,()=>{persist();const b=root.querySelector('.point-balance');if(b)b.textContent='♛ '+profile.points+' punts'});break;case 'Assoliments':heading(parent,'Assoliments','El teu progrés');renderAchievements(parent,profile);persist();break;case 'Configuració':settings(parent);break;default:library(parent)}
  if(saveWarning)parent.prepend(el('p','notice','El navegador no ha pogut desar els canvis.'));
  layout.append(sidebar,parent);root.append(layout)
 }
