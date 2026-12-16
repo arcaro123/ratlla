@@ -19,3 +19,14 @@ test('reject excess reserves and stratego lake occupation',()=>{
  place(p,0,1);assert.equal(p.unplaced[0],6);assert.doesNotThrow(()=>normalize(p));
  const s=draft('stratego');s.b[42]=2;assert.throws(()=>normalize(s),/llacs/);
 });
+
+test('legacy R1 Connect Four row ordering is correctly converted',()=>{
+ const board=Array(42).fill(0);board[0]=1;board[6]=2;board[7]=1;
+ const code='R1-'+Buffer.from(JSON.stringify({v:1,kind:'c4',board,turn:2})).toString('base64url');
+ const p=decode(code);assert.equal(p.b[35],1);assert.equal(p.b[41],2);assert.equal(p.b[28],1);assert.equal(p.side,1);
+});
+test('legacy R1 Shogi hands gain the unused zero slot',()=>{
+ const p=draft('shogi');p.b[54]=0;
+ const code='R1-'+Buffer.from(JSON.stringify({v:1,kind:'shogi',board:p.b,turn:1,hands:[[1,0,0,0,0,0,0],[0,0,0,0,0,0,0]]})).toString('base64url');
+ const d=decode(code);assert.equal(d.hands[0][0],0);assert.equal(d.hands[0][1],1)
+});
