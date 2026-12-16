@@ -14,9 +14,28 @@ concurrency:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/checkout@v4
+        with:
+          repository: arcaro123/CORONA-CEGA
+          ref: 0ca3e087bfb9cf6b84bb6d9151fb9badd2e41a5b
+          path: .test-original-server
+          persist-credentials: false
+      - name: Validate native release
+        working-directory: native
+        env:
+          RATLLA_TEST_SERVER: ../.test-original-server/server/ratlla.js
+        run: |
+          npm install --no-audit --no-fund
+          npm test
+          npm run build
+          npx playwright install --with-deps chromium
+          npm run test:browser
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -136,6 +155,19 @@ jobs:
           PY
           python tools/patch_web_loader.py "$RUNNER_TEMP/ratlla/build/web/index.html" "$RUNNER_TEMP/ratlla/assets"
           cp STRATEGO_ART.md "$RUNNER_TEMP/ratlla/build/web/STRATEGO_ART.md"
+      - name: Assemble native edition and preserved classic edition
+        shell: bash
+        run: |
+          set -euo pipefail
+          release="$RUNNER_TEMP/ratlla/build/web"
+          classic="$RUNNER_TEMP/ratlla-classic-web"
+          mv "$release" "$classic"
+          mkdir -p "$release/classic"
+          cp -a "$classic/." "$release/classic/"
+          cp -a native/dist/. "$release/"
+          touch "$release/.nojekyll"
+          test -s "$release/index.html"
+          test -s "$release/classic/index.html"
       - name: Prepare independent cooperative game
         run: |
           node --check web/illa-prohibida/engine.js
