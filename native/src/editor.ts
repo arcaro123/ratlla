@@ -42,5 +42,17 @@ export function normalize(raw:Position):Position{
  return p;
 }
 export function encode(p:Position):string{const g=normalize(p);return 'RN1-'+btoa(JSON.stringify({kind:g.kind,side:g.side,b:g.b,unplaced:g.unplaced,castle:g.castle,ep:g.ep,hands:g.hands})).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}
-export function decode(code:string):Position{assert(code.startsWith('RN1-')&&code.length<=4096&&/^[A-Za-z0-9_-]+$/.test(code.slice(4)),'Codi natiu incorrecte.');return normalize(JSON.parse(atob(code.slice(4).replace(/-/g,'+').replace(/_/g,'/'))))}
+export function decode(code:string):Position{
+ const legacy=code.startsWith('R1-'),prefix=legacy?3:4;
+ assert((legacy||code.startsWith('RN1-'))&&code.length<=4096&&/^[A-Za-z0-9_-]+$/.test(code.slice(prefix)),'Codi de posició incorrecte.');
+ const raw=JSON.parse(atob(code.slice(prefix).replace(/-/g,'+').replace(/_/g,'/')));
+ if(!legacy)return normalize(raw);
+ assert(raw?.v===1&&KINDS.includes(raw.kind)&&(raw.turn===1||raw.turn===2),'Format clàssic incorrecte.');
+ const k=raw.kind as BoardKind;assert(Array.isArray(raw.board)&&raw.board.length===sizes[k],'Tauler incorrecte.');
+ const p=initial(k);p.b=k==='c4'?Array.from({length:42},(_,i)=>raw.board[(5-Math.floor(i/7))*7+i%7]):raw.board.slice();p.side=raw.turn-1 as Side;
+ if(k==='morris'){assert(Array.isArray(raw.reserves)&&raw.reserves.length===2,'Reserva incorrecta.');p.unplaced=raw.reserves}
+ if(k==='chess'){p.castle=raw.castle??0;p.ep=raw.ep??-1}
+ if(k==='shogi'){assert(Array.isArray(raw.hands)&&raw.hands.length===2&&raw.hands.every((h:unknown)=>Array.isArray(h)&&h.length===7),'Peces en mà incorrectes.');p.hands=raw.hands.map((h:number[])=>[0,...h])}
+ return normalize(p)
+}
 export function place(p:Position,index:number,piece:number){if(!integer(index,0,p.b.length-1))return;p.b[index]=piece;if(p.kind==='chess'){p.castle=0;p.ep=-1}if(p.kind==='morris')p.unplaced=[1,2].map(v=>Math.max(0,7-p.b.filter(x=>x===v).length));}
