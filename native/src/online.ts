@@ -7,7 +7,7 @@ export interface RoomState {
  names:string[];lobby:boolean;started:boolean;consent:boolean[];proposal:BoardKind|null;online:boolean[];rematch?:boolean[];spectatorConsent?:boolean[];spectatorCode?:string|null;competition?:boolean;
  moves?:Move[];board?:(null|[Side,number])[];captured?:number[][];clock?:{phase:string;remaining:number[];active:Side|null;waitingMs:number|null};finishReason?:string|null;
 }
-export interface Reply {ok?:boolean;protocol?:number;features?:string[];state?:RoomState;token?:string;error?:string}
+export interface Reply {tournament?:import('./tournaments.js').Tournament;match?:unknown;left?:boolean;ok?:boolean;protocol?:number;features?:string[];state?:RoomState;token?:string;error?:string}
 export class NetError extends Error{constructor(message:string,readonly status=0){super(message)}}
 export const validCode=(v:string)=>/^[0-9A-F]{6}$/.test(v);
 export const validSpectator=(v:string)=>/^[0-9A-F]{12}$/.test(v);
