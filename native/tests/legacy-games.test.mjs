@@ -15,7 +15,7 @@ function snap(p){
 }
 function fixture(k){
  const g=new Game(k,'local'),stack=[];
- for(let i=0;i<6;i++){stack.push(snap(g.position));const moves=g.legal();const m=k==='go'&&i===1?null:moves.filter(x=>x!==null)[Math.floor(moves.filter(x=>x!==null).length/2)];assert.ok(g.play(m));assert.ok(!g.record.finished)}
+ for(let i=0;i<6;i++){stack.push(snap(g.position));const moves=g.legal();const m=k==='morris'?[null,[0,8,2,10,4,12][i]]:k==='go'&&i===1?null:moves.filter(x=>x!==null)[Math.floor(moves.filter(x=>x!==null).length/2)];assert.ok(g.play(m));assert.ok(!g.record.finished)}
  const state={...snap(g.position),stack,rules:{pieces:7,fly:true,diag:false}};
  return {g,slot:{kind:k,mode:'local',difficulty:'medium',human_first:true,date:'16/12/2026 12:00',game:encode(state)}}
 }
