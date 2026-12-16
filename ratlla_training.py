@@ -46,6 +46,21 @@ def weak(p):
     if min(a,d)>=85:return "balanced"
     return "defense" if d<=a else "attack"
 
+def observed_focus(metrics):
+    """Only proven recurring errors count; heuristic observations never do."""
+    counts={}
+    for focus,keys in (("attack",("win","mate")),("defense",("block",))):
+        errors=sum(metrics.get(key,{}).get("issue",0) for key in keys)
+        successes=sum(metrics.get(key,{}).get("good",0) for key in keys)
+        if errors>=2 and errors>successes:counts[focus]=errors/(errors+successes)
+    return max(counts,key=counts.get) if counts else "balanced"
+
+def coach_focus(k,p):
+    focus=weak(p)
+    if focus!="balanced":return focus
+    metrics=ac.progress().get("observations",{}).get(k,{}).get("metrics",{})
+    return observed_focus(metrics)
+
 def adaptive_stage(p):
     """Increase search depth only when enough decisions have been observed."""
     n=p["moves"]
@@ -241,7 +256,7 @@ def adaptive_move(k,g,ranked,p):
     if not ranked:return None
     best,top=ranked[0]
     if top>=9000 and k!="go":return best
-    focus=weak(p)
+    focus=coach_focus(k,p)
     if focus=="balanced":return best
     # Stay near the engine's best result while choosing a style that tests
     # the weaker skill, rather than deliberately gifting a win.
@@ -362,7 +377,7 @@ def meter(p,label,rec,success,total,x,y):
     p.text(str(rec[success])+" / "+str(rec[total])+" oportunitats",x+12,y+58,16,MUTED)
 
 def draw_report(app,p,mouse,session=False):
-    k=app._ac_kind;rec=profile(k);focus=weak(rec)
+    k=app._ac_kind;rec=profile(k);focus=coach_focus(k,rec)
     ac.base(p,"Informe de partida" if session else "Entrenador personal",LABELS[k]+" · Anàlisi de les teves decisions")
     if session:
         g=app._ac_board
