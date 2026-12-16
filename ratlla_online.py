@@ -159,7 +159,7 @@ def st_state(app,data):
         st.menu(app);st.setup(app);app.state="ratlla_st_setup"
     if not data["joined"]:return
     side=app._on_side
-    if not all(data["ready"]):
+    if not all(data["ready"]) and data["winner"] is None and not data["draw"]:
         if app.state!="ratlla_st_setup":st.setup(app);app.state="ratlla_st_setup"
         if data["ready"][side]:
             app._st_game.board={point(divmod(i,10),side):(1,v[1]) for i,v in enumerate(data["board"]) if v is not None and v[0]==side}
@@ -194,7 +194,7 @@ def receive(app,data):
     if reset:
         app._on_applied=0;app._on_invalid=False;app._on_confirm=False;app.state="ratlla_lobby"
     app._on_epoch=epoch
-    app._on_state=state;app._on_code=state["code"];app._on_side=state["side"]
+    app._on_state=state;app._on_code=state["code"];app._on_side=state["side"];app._on_clock_at=time.monotonic()
     app._tour_active=bool(state.get("competition"))
     if app._on_token:store_room(app)
     if state.get("proposal") or state.get("started"):app._on_choose_game=False
@@ -287,7 +287,23 @@ def confirm_leave(app):
 
 def rival_online(app):
     state=app._on_state or {}
+    clock=state.get("clock")
+    if clock:return clock["phase"]=="play"
     return not state.get("lobby") or bool(state.get("online",[False,False])[1-app._on_side])
+
+def clock_text(state,elapsed=0):
+    c=state.get("clock")
+    if not c:return ""
+    def fmt(ms):
+        seconds=max(0,(int(ms)+999)//1000)
+        return f"{seconds//60:02d}:{seconds%60:02d}"
+    if c["phase"] in ("arrival","setup"):
+        return ("Espera rival" if c["phase"]=="arrival" else "Formació")+ " · "+fmt(max(0,(c.get("waitingMs") or 0)-elapsed))
+    remaining=list(c["remaining"]);active=c.get("active")
+    if active in (0,1):remaining[active]=max(0,remaining[active]-elapsed)
+    reason={"temps":"Temps esgotat","absencia":"Absència","absencia_formacio":"Formació no confirmada"}.get(state.get("finishReason"))
+    if reason:return reason+" · "+fmt(remaining[0])+" / "+fmt(remaining[1])
+    return "Rellotge: "+fmt(remaining[0])+" / "+fmt(remaining[1])+" · "+("Torn "+str(active+1) if active in (0,1) else "Final")
 
 def room_status(app):
     state=app._on_state or {}
@@ -376,7 +392,7 @@ def draw(app):
             ac.btn(p,st.AUTO,"Formació nova",mouse,not ready and not app._on_pending)
             ac.btn(p,st.START,"Confirma",mouse,not ready and not app._on_pending,True)
         else:rematch_button(app,p,mouse)
-        p.text(room_status(app),36,664,13,home.MUTED,maxw=624)
+        p.text(clock_text(app._on_state,max(0,int((time.monotonic()-getattr(app,"_on_clock_at",time.monotonic()))*1000))) or room_status(app),36,664,13,home.MUTED,maxw=624)
         draw_leave(app,p,mouse)
         return
     g=app._ac_board
@@ -399,7 +415,7 @@ def draw(app):
             if app._ac_selected is not None:ac.mark_point(p,k,app._ac_selected,home.GOLD)
     ac.panel(p,(24,571,652,112),home.SIDE,home.LINE)
     p.text(app._on_error or app._ac_notice or "Juga amb les regles normals.",36,590,21,ac.RED if app._on_error else home.IVORY,maxw=624)
-    p.text(room_status(app) or "No afecta la puntuació ni les classificacions.",36,640,17,home.MUTED,maxw=624)
+    p.text(clock_text(app._on_state,max(0,int((time.monotonic()-getattr(app,"_on_clock_at",time.monotonic()))*1000))) or room_status(app) or "No afecta la puntuació ni les classificacions.",36,640,17,home.MUTED,maxw=624)
     ac.btn(p,BACK,"Surt de la sala",mouse)
     if k=="go":ac.btn(p,PASS,"Passa",mouse,human and not g.winner and not g.draw and not app._on_pending)
     rematch_button(app,p,mouse);draw_leave(app,p,mouse)
