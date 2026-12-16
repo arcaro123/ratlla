@@ -82,6 +82,9 @@ jobs:
           RATLLA_WIN2: ${{ runner.temp }}/ratlla-win2.png
           RATLLA_WIN2_MORRIS: ${{ runner.temp }}/ratlla-win2-morris.png
           RATLLA_WIN2_CHESS: ${{ runner.temp }}/ratlla-win2-chess.png
+          RATLLA_WIN2_SHOGI: ${{ runner.temp }}/ratlla-win2-shogi.png
+          RATLLA_WIN2_GO: ${{ runner.temp }}/ratlla-win2-go.png
+          RATLLA_WIN2_STRATEGO: ${{ runner.temp }}/ratlla-win2-stratego.png
           RATLLA_PERF_1440: ${{ runner.temp }}/ratlla-perf-desktop.png
           RATLLA_PERF_390: ${{ runner.temp }}/ratlla-perf-portrait.png
           RATLLA_PERF_844: ${{ runner.temp }}/ratlla-perf-landscape.png
@@ -133,6 +136,9 @@ jobs:
             ${{ runner.temp }}/ratlla-win2.png
             ${{ runner.temp }}/ratlla-win2-morris.png
             ${{ runner.temp }}/ratlla-win2-chess.png
+            ${{ runner.temp }}/ratlla-win2-shogi.png
+            ${{ runner.temp }}/ratlla-win2-go.png
+            ${{ runner.temp }}/ratlla-win2-stratego.png
             ${{ runner.temp }}/ratlla-perf-desktop.png
             ${{ runner.temp }}/ratlla-perf-portrait.png
             ${{ runner.temp }}/ratlla-perf-landscape.png
