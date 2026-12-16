@@ -4,7 +4,7 @@ const chess=['','♙','♘','♗','♖','♕','♔'];
 const shogi=['','歩','香','桂','銀','金','角','飛','王','と','杏','圭','全','馬','龍'];
 const shogiNames=['','Peó','Llança','Cavall','Plata','Or','Alfil','Torre','Rei','Peó promocionat','Llança promocionada','Cavall promocionat','Plata promocionada','Cavall drac','Torre drac'];
 const points=[[0,0],[.5,0],[1,0],[1,.5],[1,1],[.5,1],[0,1],[0,.5]];
-export interface BoardInput {source:number|null;legal:Move[];onCell:(index:number)=>void;locked:boolean;hint?:Move;formation?:boolean;editing?:boolean;publicRanks?:boolean}
+export interface BoardInput {source:number|null;legal:Move[];onCell:(index:number)=>void;locked:boolean;hint?:Move;formation?:boolean;editing?:boolean;publicRanks?:boolean;last?:Move}
 export function board(p:Position,opts:BoardInput):HTMLElement{
  const b=el('div','board '+p.kind);
  b.setAttribute('role','group');b.setAttribute('aria-label','Tauler de joc');
@@ -14,6 +14,7 @@ export function board(p:Position,opts:BoardInput):HTMLElement{
   const c=button(text,()=>opts.onCell(i),'cell',opts.locked);c.setAttribute('aria-label',label);
   if(value)c.classList.add('occupied',p.kind==='chess'||p.kind==='shogi'||p.kind==='stratego'?(value>0?'first':'second'):(value===1?'first':'second'));
   if(i===selected)c.classList.add('selected');
+  if(opts.last!==undefined&&opts.last!==null&&(Array.isArray(opts.last)?opts.last[1]===i:opts.last===i))c.classList.add('last');
   if(targets.has(i))c.classList.add('target');
   const hint=opts.hint;
   if(hint!==undefined&&hint!==null&&(Array.isArray(hint)?hint[1]===i:hint===i))c.classList.add('hint');
