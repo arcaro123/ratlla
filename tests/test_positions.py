@@ -20,6 +20,14 @@ def click(app,rect):
     x,y,w,h=rect
     app.process([main.pygame.event.Event(main.pygame.MOUSEBUTTONDOWN,button=1,pos=(x+w//2,y+h//2))])
 initial=copy.deepcopy(main.SAVE)
+# Even a completely fresh profile must not be initialized by the editor.
+original_academy=main.SAVE.pop("academy",None)
+try:
+    fresh_save=copy.deepcopy(main.SAVE)
+    assert not ed.practice_progress()["coach"] or main.SAVE["points"]>=ac.UNLOCK
+    assert main.SAVE==fresh_save,"Reading practice access mutated a fresh save"
+finally:
+    if original_academy is not None:main.SAVE["academy"]=original_academy
 for k in pos.KINDS:
     d=pos.fresh(k);g=pos.build(d)
     assert pos.decode(pos.encode(d))==pos.clean(d)
@@ -77,5 +85,5 @@ try:
     assert len(items)==1
     ed.open_editor(app,"go");ed.load_position(app);assert app._ed_draft["kind"]=="chess"
 finally:ed.storage=oldstorage
-assert main.SAVE==initial,"Practice changed points, save slots or statistics"
+assert main.SAVE==initial,"Practice changed save fields: "+str([k for k in set(main.SAVE)|set(initial) if main.SAVE.get(k)!=initial.get(k)])
 print("PASS: six editor engines, strict validation, portable codes, FEN, exact multiple solutions, undo/redo, separate storage and unchanged normal saves")
