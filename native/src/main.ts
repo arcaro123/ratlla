@@ -131,10 +131,11 @@ function match(parent:HTMLElement){
  if(!game){library(parent);return}
  const g=game;heading(parent,LABELS[g.record.kind],status(g));const layout=el('div','match'),surface=el('section','panel'),tools=el('aside','panel');
  const locked=busy||Boolean(challenge&&challengeDone)||g.record.finished||(g.record.mode==='bot'&&g.position.side===1);
- surface.append(board(g.position,{source,legal:g.legal(),onCell:chooseCell,locked,hint}));
+ surface.append(board(g.position,{source,legal:g.legal(),onCell:chooseCell,locked,hint,last:g.record.moves.at(-1)}));
  if(g.position.kind==='shogi'&&!locked)surface.append(hand(g.position,source,i=>{source=i;render()}));
  tools.append(el('h2','','Partida'),el('p','muted','Jugades: '+g.record.moves.length),el('p','muted',g.record.mode==='bot'?'IA · '+levels[g.record.difficulty]:g.record.mode==='practice'?'Pràctica sense progrés':'Dos jugadors'));
  const live=el('p','notice',notice||status(g));live.setAttribute('aria-live','polite');tools.append(live);
+ if(g.record.finished&&g.record.mode==='bot'&&g.position.winner===0&&profile.equipped.fx!=='none'&&profile.motion){const fx=el('div','victory-fx');const symbol:Record<string,string>={confetti:'◆',stars:'★',bubbles:'○',snow:'❄',sparks:'✦',petals:'❋',coins:'●',aurora:'≈',celestial:'✧',gold_rain:'✺'};for(let i=0;i<8;i++){const span=el('span','',symbol[profile.equipped.fx]??'✦');span.style.animationDelay=(i*.12)+'s';fx.append(span)}tools.append(fx)}
  if(g.position.kind==='go')tools.append(button('Passar torn',()=>apply(null),'',locked));
  if(challenge){
   tools.prepend(el('h2','',challenge.title),el('p','muted',challenge.source));
