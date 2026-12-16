@@ -4,7 +4,7 @@ const chess=['','♙','♘','♗','♖','♕','♔'];
 const shogi=['','歩','香','桂','銀','金','角','飛','王','と','杏','圭','全','馬','龍'];
 const shogiNames=['','Peó','Llança','Cavall','Plata','Or','Alfil','Torre','Rei','Peó promocionat','Llança promocionada','Cavall promocionat','Plata promocionada','Cavall drac','Torre drac'];
 const points=[[0,0],[.5,0],[1,0],[1,.5],[1,1],[.5,1],[0,1],[0,.5]];
-export interface BoardInput {source:number|null;legal:Move[];onCell:(index:number)=>void;locked:boolean;hint?:Move}
+export interface BoardInput {source:number|null;legal:Move[];onCell:(index:number)=>void;locked:boolean;hint?:Move;formation?:boolean}
 export function board(p:Position,opts:BoardInput):HTMLElement{
  const b=el('div','board '+p.kind);
  b.setAttribute('role','group');b.setAttribute('aria-label','Tauler de joc');
@@ -12,7 +12,7 @@ export function board(p:Position,opts:BoardInput):HTMLElement{
  const targets=new Set(opts.legal.filter(Array.isArray).filter(m=>m[0]===selected).map(m=>m[1]));
  function cell(i:number,value:number,text:string,label:string){
   const c=button(text,()=>opts.onCell(i),'cell',opts.locked);c.setAttribute('aria-label',label);
-  if(value)c.classList.add('occupied',p.kind==='chess'||p.kind==='shogi'?(value>0?'first':'second'):(value===1?'first':'second'));
+  if(value)c.classList.add('occupied',p.kind==='chess'||p.kind==='shogi'||p.kind==='stratego'?(value>0?'first':'second'):(value===1?'first':'second'));
   if(i===selected)c.classList.add('selected');
   if(targets.has(i))c.classList.add('target');
   const hint=opts.hint;
@@ -33,6 +33,18 @@ export function board(p:Position,opts:BoardInput):HTMLElement{
  }
  if(p.kind==='c4'){
   for(let i=0;i<42;i++){const v=p.b[i],c=cell(i%7,v,'',`Columna ${i%7+1}${v?', fitxa '+v:''}`);b.append(c)}return b;
+ }
+ if(p.kind==='stratego'){
+  const names=['Bandera','Espia','Explorador','Miner','Sergent','Tinent','Capità','Major','Coronel','General','Mariscal','Bomba'];
+  const water=new Set([42,43,46,47,52,53,56,57]);
+  for(let i=0;i<100;i++){
+   const v=p.b[i],known=v>0||p.revealed?.includes(i)||p.winner!==null||p.draw;
+   const rank=Math.abs(v)-1,show=v!==0&&(!opts.formation||v>0);
+   const symbol=rank===0?'B':rank===11?'X':String(rank);
+   const c=cell(i,show?v:0,show?(known?symbol:'?'):'',`Casella ${i+1}${show?(known?', '+names[rank]:', fitxa rival oculta'):''}`);
+   if(water.has(i)){c.classList.add('water');c.disabled=true}
+   b.append(c)
+  }return b;
  }
  const n=p.kind==='chess'?8:9;b.style.setProperty('--n',String(n));
  for(let i=0;i<n*n;i++){
