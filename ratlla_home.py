@@ -21,7 +21,7 @@ DESC={
  'stratego':('Descobreix les peces ocultes.','Protegeix la bandera i anticipa el rival.'),
  'dino':('El repte és arribar més lluny.','Esquiva obstacles i supera els teus rècords.'),
  'mines':('Una decisió, un nou descobriment.','Explora les caselles i rescata els robots.')}
-NAV=[('library','Biblioteca'),('saves','Partides desades'),('shop','Botiga i col·lecció'),('achievements','Assoliments'),('settings','Configuració'),('academy','Acadèmia')]
+NAV=[('library','Biblioteca'),('saves','Partides desades'),('shop','Botiga i col·lecció'),('achievements','Assoliments'),('settings','Configuració'),('academy','Acadèmia'),('ratlla_hub','Jugar en línia')]
 IVORY=(229,223,211); GOLD=(184,149,96); MUTED=(165,184,179); DIM=(118,143,142); BG=(35,59,64); SIDE=(23,43,49); LINE=(72,101,104); PANEL=(38,65,70); ACTIVE=(51,79,85)
 ASSETS=os.path.join(os.path.dirname(os.path.abspath(__file__)),'assets','home')
 
@@ -62,6 +62,8 @@ def icon(p,key,x,y,c):
         R(2,7,17,13); L((2,7),(5,2)); L((5,2),(16,2)); L((16,2),(19,7)); L((2,11),(19,11)); L((9,11),(9,15))
     elif key=='achievements':
         p.circle((x+10,y+8),6,None,c,2); L((6,13),(4,21)); L((4,21),(10,17)); L((10,17),(16,21)); L((16,21),(14,13))
+    elif key=='ratlla_hub':
+        p.circle((x+10,y+10),9,None,c,1);p.circle((x+10,y+10),4,None,c,1);L((1,10),(19,10));L((10,1),(10,19))
     elif key=='stats':
         L((1,20),(20,20)); R(3,11,3,7); R(9,7,3,11); R(15,2,3,16)
     elif key=='settings':
