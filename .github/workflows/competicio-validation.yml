@@ -70,6 +70,7 @@ jobs:
           RATLLA_TOUR_SETUP: ${{ runner.temp }}/ratlla-tour-setup.png
           RATLLA_TOUR_LOBBY: ${{ runner.temp }}/ratlla-tour-lobby.png
           RATLLA_TOUR_BRACKET: ${{ runner.temp }}/ratlla-tour-bracket.png
+          RATLLA_TOUR_CLOCK: ${{ runner.temp }}/ratlla-tour-clock.png
           RATLLA_SPECTATOR: ${{ runner.temp }}/ratlla-spectator.png
           RATLLA_EDITOR_CHESS: ${{ runner.temp }}/ratlla-editor-chess.png
           RATLLA_EDITOR_ACTIONS: ${{ runner.temp }}/ratlla-editor-actions.png
@@ -91,7 +92,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: arcaro123/CORONA-CEGA
-          ref: bbc4cdbad4b87997de86ef995d030a299875807c
+          ref: 9bab7a6c389fb3f6260e8989b96873df3d532ed1
           path: .ratlla-test-server
       - name: Validate HTTP rooms and exact client/server parity
         run: |
@@ -113,6 +114,7 @@ jobs:
             ${{ runner.temp }}/ratlla-tour-setup.png
             ${{ runner.temp }}/ratlla-tour-lobby.png
             ${{ runner.temp }}/ratlla-tour-bracket.png
+            ${{ runner.temp }}/ratlla-tour-clock.png
             ${{ runner.temp }}/ratlla-spectator.png
             ${{ runner.temp }}/ratlla-editor-chess.png
             ${{ runner.temp }}/ratlla-editor-actions.png
