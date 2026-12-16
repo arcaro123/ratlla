@@ -105,6 +105,17 @@ ed.submit(app,app._ed_solution[0]);assert app._ed_result is True and app._ac_boa
 ed.restart(app);assert app._ed_step==1 and app._ed_solution==solutions
 click(app,ed.PLAY);assert app._ed_result is True and app._ac_board.winner==1
 assert main.SAVE==initial
+# Exact two-turn objectives in other board engines.
+for k in ("morris","chess"):
+    d,goal,solutions=pos.example(k,"win2")
+    assert goal=="win2" and solutions and not pos.solutions(k,pos.build(d),"win"),k
+    ed.open_editor(app,k);app._ed_draft=d;app._ed_goal=goal;app._ed_source="Test";app._ed_solution=solutions
+    ed.start_practice(app,True);ed.submit(app,solutions[0])
+    assert app._ed_step==2 and app._ed_result is None,k
+    ed.submit(app,app._ed_solution[0]);assert app._ed_result is True and app._ac_board.winner,k
+    ed.restart(app);assert app._ed_solution==solutions and app._ed_step==1,k
+    capture(app,"RATLLA_WIN2_"+k.upper())
+assert main.SAVE==initial
 # Personal challenges must use the recorded player's turn and exact legal goals.
 import ratlla_replay as rp
 import ratlla_training as tr
