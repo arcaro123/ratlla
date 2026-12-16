@@ -1,3 +1,4 @@
+import {quoridorValid} from './quoridor.js';
 import {economy,type Economy} from './economy.js';
 import {parseLegacy,mergeLegacy,type LegacySummary} from './legacy.js';
 import {KINDS,type GameRecord} from './types.js';
@@ -10,8 +11,9 @@ export function legacyProfile(){return parseLegacy(read(OLD))}
 const id=(r:GameRecord)=>r.id??r.kind+':'+r.date+':'+JSON.stringify(r.initial.b);
 export function validRecord(raw:unknown,finished?:boolean):GameRecord|null{
  try{const r=raw as GameRecord;if(!r||!KINDS.includes(r.kind)||!['local','bot'].includes(r.mode)||!['easy','medium','hard','impossible'].includes(r.difficulty)||typeof r.date!=='string'||!Number.isFinite(Date.parse(r.date))||!r.initial||!Array.isArray(r.initial.b)||!Array.isArray(r.moves)||r.moves.length>1000)return null;
- const sizes={morris:24,c4:42,chess:64,go:81,shogi:81,stratego:100},limits={morris:2,c4:2,chess:6,go:2,shogi:14,stratego:12};
+ const sizes={morris:24,c4:42,chess:64,go:81,shogi:81,stratego:100,quoridor:81},limits={morris:2,c4:2,chess:6,go:2,shogi:14,stratego:12,quoridor:2};
  if(r.initial.b.length!==sizes[r.kind]||r.initial.b.some(v=>!Number.isInteger(v)||Math.abs(v)>limits[r.kind])||r.initial.side!==0&&r.initial.side!==1)return null;
+ if(r.kind==='quoridor'&&!quoridorValid(r.initial))return null;
  const g=Game.restore(r);if(finished!==undefined&&g.record.finished!==finished)return null;return g.record
  }catch{return null}
 }
