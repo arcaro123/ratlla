@@ -34,6 +34,18 @@ try:
     assert len(online.HUB_GAMES)==6
     assert all(main.pygame.Rect(0,0,700,750).contains(main.pygame.Rect(r)) for r in online.HUB_GAMES)
     if os.environ.get("RATLLA_HUB_SCREENSHOT"):main.pygame.image.save(main.SCREEN,os.environ["RATLLA_HUB_SCREENSHOT"])
+    # Capture the actual presented frame, including persistent navigation.
+    for key,size in (("RATLLA_DESKTOP_SCREENSHOT",(1440,900)),("RATLLA_MOBILE_SCREENSHOT",(844,390))):
+        original_size=main.pygame.display.get_surface().get_size()
+        main.pygame.display.set_mode(size)
+        main.present(app)
+        outer,content,sidebar=side.layout(size,main.SCREEN.get_size())
+        assert not main.pygame.Rect(content).colliderect(main.pygame.Rect(sidebar))
+        assert main.pygame.Rect((0,0),size).contains(main.pygame.Rect(content))
+        assert main.pygame.Rect((0,0),size).contains(main.pygame.Rect(sidebar))
+        if os.environ.get(key):main.pygame.image.save(main.pygame.display.get_surface(),os.environ[key])
+        main.pygame.display.set_mode(original_size)
+        main.present(app)
     online.open_lobby(app,"chess")
     assert browser.sent[-1][0].endswith("/health")
     app._on_pending="";app._on_features=["lobby_v2","rules","invite"];app._on_health="ready"
