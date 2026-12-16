@@ -85,6 +85,7 @@ try:
     assert len(items)==1
     ed.open_editor(app,"go");ed.load_position(app);assert app._ed_draft["kind"]=="chess"
 finally:ed.storage=oldstorage
+assert main.SAVE==initial,"Editor practice changed normal save before coach tests"
 # Personal challenges must use the recorded player's turn and exact legal goals.
 import ratlla_replay as rp
 import ratlla_training as tr
