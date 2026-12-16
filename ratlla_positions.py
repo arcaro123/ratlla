@@ -154,6 +154,29 @@ def moves(k,g):
 def play(k,g,m):
     if k=="stratego":return g.play(*m)
     ac.play(k,g,m)
+def c4_winning_moves(g):
+    if g.winner or g.draw:return []
+    side=g.turn;out=[]
+    for c in moves("c4",g):
+        row=g.grid[c].index(0);g.grid[c][row]=side
+        try:
+            if g.find_four(c,row,side):out.append(c)
+        finally:g.grid[c][row]=0
+    return out
+
+def c4_forced_replies(g):
+    """After the first move, enumerate every legal defense.
+    Return None if any defense prevents a win on the next player turn.
+    """
+    if g.winner or g.draw:return None
+    replies=[]
+    for reply in moves("c4",g):
+        h=copy.deepcopy(g);play("c4",h,reply)
+        wins=c4_winning_moves(h)
+        if not wins:return None
+        replies.append((reply,wins))
+    return replies or None
+
 def qualifies(k,g,m,goal):
     side=g.turn
     if goal=="capture":
@@ -164,6 +187,7 @@ def qualifies(k,g,m,goal):
         return False
     h=copy.deepcopy(g);play(k,h,m)
     if goal=="win":return h.winner==side
+    if goal=="win2":return k=="c4" and (h.winner==side or c4_forced_replies(h) is not None)
     if goal=="defend":
         if h.winner==side or h.draw:return True
         if h.winner:return False
@@ -174,7 +198,9 @@ def solutions(k,g,goal):
 def example(k,goal="win"):
     d=fresh(k,True);b=d["board"]
     if k=="c4":
-        if goal=="defend":
+        if goal=="win2":
+            b[0]=b[6]=2;b[2]=b[3]=1
+        elif goal=="defend":
             for c in (0,1,2):b[c]=2
             for i in (5,6,12):b[i]=1
         else:
@@ -233,6 +259,7 @@ def missed_challenge(record,deadline=None):
         if g.winner or g.draw:break
         if g.turn==side and m is not None:
             goals=["capture"] if k=="go" else ["win"]
+            if k=="c4":goals.append("win2")
             if k in ("c4","morris") and tr.threat(k,tr.flip(k,g))>=6:goals.append("defend")
             if k in ("chess","shogi"):goals.append("capture")
             for goal in goals:
