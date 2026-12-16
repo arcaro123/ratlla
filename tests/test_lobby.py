@@ -31,6 +31,8 @@ try:
     assert app.state=="ratlla_hub" and "ratlla_hub" in dict(home.NAV)
     assert side.active_key(app)=="ratlla_hub"
     main.select_screen(False);online.draw(app)
+    assert len(online.HUB_GAMES)==6
+    assert all(main.pygame.Rect(0,0,700,750).contains(main.pygame.Rect(r)) for r in online.HUB_GAMES)
     if os.environ.get("RATLLA_HUB_SCREENSHOT"):main.pygame.image.save(main.SCREEN,os.environ["RATLLA_HUB_SCREENSHOT"])
     online.open_lobby(app,"chess")
     assert browser.sent[-1][0].endswith("/health")
@@ -47,12 +49,16 @@ try:
     app._on_pending=""
     online.room_click(app,(320,525),state)
     assert app._on_choose_game
+    online.draw(app)
+    if os.environ.get("RATLLA_CHANGE_SCREENSHOT"):main.pygame.image.save(main.SCREEN,os.environ["RATLLA_CHANGE_SCREENSHOT"])
     online.room_click(app,(390,170),state)
     assert browser.sent[-1][0].endswith("/propose") and browser.sent[-1][1]["kind"]=="c4"
     app._on_pending=""
     state=dict(state,kind="c4",epoch=1,consent=[True,True])
     online.receive(app,{"state":state})
     assert app._on_kind=="c4" and app.state=="ratlla_lobby"
+    online.draw(app)
+    if os.environ.get("RATLLA_READY_SCREENSHOT"):main.pygame.image.save(main.SCREEN,os.environ["RATLLA_READY_SCREENSHOT"])
     online.room_click(app,(450,467),state)
     assert browser.sent[-1][0].endswith("/start")
     app._on_pending=""
