@@ -13,12 +13,13 @@ import {reward,assist,canAssist,cost,unlocked,refreshAchievements} from './econo
 import {applyCosmetics,renderShop,renderAchievements} from './shop-ui.js';
 import {COACH_PRICE,unlockCoach,trainingDifficulty,observe,loadReviews,saveReviews,type Review} from './training.js';
 import {loadCoach,saveCoach,emptySkill,stage,focus,grade,lesson,missed,winningMoves,captureMoves,type Exercise} from './coach.js';
-import {KINDS,LABELS,sameMove,type BoardKind,type Difficulty,type Move,type GameRecord,type Position} from './types.js';
+import {KINDS,LABELS,sameMove,type Side,type BoardKind,type Difficulty,type Move,type GameRecord,type Position} from './types.js';
 
 const root=document.querySelector<HTMLElement>('#app')!;
 const profile=load();applyCosmetics(profile);
 const coach=loadCoach();let coachKind:BoardKind='c4',challenge:Exercise|null=null,challengeDone=false,challengeHelp=false,challengeStep=0;let challengeChoices:Move[]=[];
 const levels:Record<Difficulty,string>={easy:'Fàcil',medium:'Normal',hard:'Difícil',impossible:'Impossible'};
+let humanSide:Side=0;
 let screen='Biblioteca',kind:BoardKind='c4',difficulty:Difficulty='medium',mode:GameRecord['mode']='local';
 let game:Game|null=null,source:number|null=null,hint:Move|undefined,notice='',busy=false,request=0,recorded=false;
 let training=false,trainingPending:{before:Position;played:Move}|undefined,lastReview:Review|null=null;const reviews=loadReviews();
@@ -40,8 +41,9 @@ let saveWarning=false;
 function persist(){saveWarning=!save(profile)}
 function cancel(){request++;worker?.terminate();worker=null;busy=false}
 function navigate(page:string){cancelAcademy();stopTournament();stopOnline();stopMines();stopDino();cancel();screen=page;notice='';render()}
+function human(g:Game){return training?0:g.record.humanSide??0}
 function start(k:BoardKind,m:GameRecord['mode'],d:Difficulty){
- cancel();resetTraining();challenge=null;kind=k;mode=k==='stratego'?'bot':m;difficulty=d;game=new Game(k,mode,d);source=null;hint=undefined;notice='';recorded=false;screen='Partida';render();
+ cancel();resetTraining();challenge=null;kind=k;mode=k==='stratego'?'bot':m;difficulty=d;game=new Game(k,mode,d);if(mode==='bot')game.record.humanSide=k==='stratego'?0:humanSide;source=null;hint=undefined;notice='';recorded=false;screen='Partida';render();maybeBot();
 }
 function status(g:Game){
  if(g.position.draw)return 'Taules';
@@ -67,7 +69,7 @@ function requestAI(isHint=false){
  worker.postMessage({id,position:current.position,difficulty:isHint?'hard':training?trainingDifficulty(coach[current.record.kind]??emptySkill()):current.record.difficulty,review:pending,reviewOnly});
  }catch{cancel();notice='No s’ha pogut iniciar el motor d’IA.';render()}
 }
-function maybeBot(){if(game&&active()&&(training&&trainingPending||(training||game.record.mode==='bot')&&game.position.side===1&&!game.record.finished))requestAI()}
+function maybeBot(){if(game&&active()&&(training&&trainingPending||(training||game.record.mode==='bot')&&game.position.side!==human(game)&&!game.record.finished))requestAI()}
 function apply(m:Move){
  if(!game||busy)return;
  if(challenge){
@@ -96,7 +98,7 @@ function apply(m:Move){
  render();maybeBot();
 }
 function chooseCell(i:number){
- if(!game||busy||game.record.finished||((training||game.record.mode==='bot')&&game.position.side===1))return;
+ if(!game||busy||game.record.finished||((training||game.record.mode==='bot')&&game.position.side!==human(game)))return;
  const legal=game.legal(),p=game.position;
  if(p.kind==='c4'||p.kind==='go'){apply(i);return}
  const options=legal.filter((m):m is Array<number|null>=>Array.isArray(m));
@@ -125,6 +127,7 @@ function library(parent:HTMLElement){
 function setup(parent:HTMLElement){
  heading(parent,LABELS[kind],'Configura la partida');const panel=el('section','panel');
  panel.append(el('h2','','Modalitat'));const row=el('div','row');for(const [m,name] of [['local','Dos jugadors'],['bot','Contra la IA'],['practice','Pràctica lliure']] as const)row.append(button(name,()=>{mode=m;if(m==='bot'&&!unlocked(profile,difficulty))difficulty='hard';render()},mode===m?'active':'',kind==='stratego'&&m!=='bot'));panel.append(row);
+ if(mode==='bot'&&kind!=='stratego'){const colors=el('div','row');colors.append(el('strong','','Color i ordre'),button('Jugador 1 · Primer',()=>{humanSide=0;render()},humanSide===0?'active':''),button('Jugador 2 · Segon',()=>{humanSide=1;render()},humanSide===1?'active':''));panel.append(colors)}
  panel.append(el('h2','','Dificultat'));const l=el('div','row');for(const d of Object.keys(levels) as Difficulty[])l.append(button(levels[d]+(mode==='bot'&&!unlocked(profile,d)?' · 2000 punts':''),()=>{difficulty=d;render()},difficulty===d?'active':'',mode==='bot'&&!unlocked(profile,d)));panel.append(l,button('Començar partida',()=>{if((kind==='stratego'||mode==='bot')&&!unlocked(profile,difficulty)){difficulty='hard';render();return}if(kind==='stratego'){formation=new Game(kind,'bot',difficulty);formationSource=null;navigate('Formació')}else start(kind,mode,difficulty)},'primary'));parent.append(panel)
 }
 function setupFormation(parent:HTMLElement){
@@ -147,12 +150,12 @@ function setupFormation(parent:HTMLElement){
 function match(parent:HTMLElement){
  if(!game){library(parent);return}
  const g=game;heading(parent,LABELS[g.record.kind],status(g));const layout=el('div','match'),surface=el('section','panel'),tools=el('aside','panel');
- const locked=busy||Boolean(challenge&&challengeDone)||g.record.finished||((training||g.record.mode==='bot')&&g.position.side===1);
+ const locked=busy||Boolean(challenge&&challengeDone)||g.record.finished||((training||g.record.mode==='bot')&&g.position.side!==human(g));
  surface.append(board(g.position,{source,legal:g.legal(),onCell:chooseCell,locked,hint,last:g.record.moves.at(-1)}));
  if(g.position.kind==='shogi'&&!locked)surface.append(hand(g.position,source,i=>{source=i;render()}));
  tools.append(el('h2','','Partida'),el('p','muted','Jugades: '+g.record.moves.length),el('p','muted',g.record.mode==='bot'?'IA · '+levels[g.record.difficulty]:g.record.mode==='practice'?'Pràctica sense progrés':'Dos jugadors'));
  const live=el('p','notice',notice||status(g));live.setAttribute('aria-live','polite');tools.append(live);
- if(g.record.finished&&g.record.mode==='bot'&&g.position.winner===0&&profile.equipped.fx!=='none'&&profile.motion){const fx=el('div','victory-fx');const symbol:Record<string,string>={confetti:'◆',stars:'★',bubbles:'○',snow:'❄',sparks:'✦',petals:'❋',coins:'●',aurora:'≈',celestial:'✧',gold_rain:'✺'};for(let i=0;i<8;i++){const span=el('span','',symbol[profile.equipped.fx]??'✦');span.style.animationDelay=(i*.12)+'s';fx.append(span)}tools.append(fx)}
+ if(g.record.finished&&g.record.mode==='bot'&&g.position.winner===human(g)&&profile.equipped.fx!=='none'&&profile.motion){const fx=el('div','victory-fx');const symbol:Record<string,string>={confetti:'◆',stars:'★',bubbles:'○',snow:'❄',sparks:'✦',petals:'❋',coins:'●',aurora:'≈',celestial:'✧',gold_rain:'✺'};for(let i=0;i<8;i++){const span=el('span','',symbol[profile.equipped.fx]??'✦');span.style.animationDelay=(i*.12)+'s';fx.append(span)}tools.append(fx)}
  if(g.position.kind==='go')tools.append(button('Passar torn',()=>apply(null),'',locked));
  if(challenge){
   tools.prepend(el('h2','',challenge.title),el('p','muted',challenge.source));
@@ -167,10 +170,10 @@ function match(parent:HTMLElement){
   layout.append(surface,tools);parent.append(layout);return
  }
  tools.append(button('Demanar pista · '+(profile.items.hints&&g.record.mode!=='practice'?'1 ús':cost(g.record,'hints')+' punts'),()=>requestAI(true),'',locked||hint!==undefined||!canAssist(profile,g.record,'hints')));
- if(g.record.mode==='bot'&&g.position.side===1&&!busy&&!g.record.finished)tools.append(button('Reintentar IA',()=>requestAI()));
+ if(g.record.mode==='bot'&&g.position.side!==human(g)&&!busy&&!g.record.finished)tools.append(button('Reintentar IA',()=>requestAI()));
  if(!g.record.finished&&['local','bot'].includes(g.record.mode))tools.append(button('Desar partida',()=>navigate('Desaments')));
- if(!recorded)tools.append(button('Desfer jugada · '+(profile.items.undos&&g.record.mode!=='practice'?'1 ús':cost(g.record,'undos')+' punts'),()=>{if(!canAssist(profile,g.record,'undos'))return;cancel();if(!g.undo())return;assist(profile,g.record,'undos');if((training||g.record.mode==='bot')&&g.position.side===1)g.undo();source=null;hint=undefined;notice='';if(g.record.mode!=='practice'){profile.saved=structuredClone(g.record);persist()}render();maybeBot()},'',!g.record.moves.length||!canAssist(profile,g.record,'undos')));
- tools.append(button('Reiniciar',()=>{if(g.record.mode==='practice'){practicePosition(g.record.initial);return}if(g.record.kind==='stratego'){formation=new Game('stratego','bot',g.record.difficulty);formationSource=null;navigate('Formació')}else start(g.record.kind,g.record.mode,g.record.difficulty)}),button('Tornar a la biblioteca',()=>navigate('Biblioteca')));
+ if(!recorded)tools.append(button('Desfer jugada · '+(profile.items.undos&&g.record.mode!=='practice'?'1 ús':cost(g.record,'undos')+' punts'),()=>{if(!canAssist(profile,g.record,'undos'))return;cancel();if(!g.undo())return;assist(profile,g.record,'undos');if((training||g.record.mode==='bot')&&g.position.side!==human(g))g.undo();source=null;hint=undefined;notice='';if(g.record.mode!=='practice'){profile.saved=structuredClone(g.record);persist()}render();maybeBot()},'',!g.record.moves.length||!canAssist(profile,g.record,'undos')));
+ tools.append(button('Reiniciar',()=>{if(g.record.mode==='practice'){practicePosition(g.record.initial);return}if(g.record.kind==='stratego'){formation=new Game('stratego','bot',g.record.difficulty);formationSource=null;navigate('Formació')}else{humanSide=g.record.humanSide??0;start(g.record.kind,g.record.mode,g.record.difficulty)}}),button('Tornar a la biblioteca',()=>navigate('Biblioteca')));
  layout.append(surface,tools);parent.append(layout);
 }
 function practicePosition(p:Position){cancel();resetTraining();challenge=null;game=new Game(p.kind,'practice','medium',p);source=null;hint=undefined;recorded=false;navigate('Partida')}
@@ -221,7 +224,7 @@ function previousStatistics(parent:HTMLElement){
  const panel=el('section','panel');for(const k of KINDS){let n=0,w=0,l=0,d=0;for(const r of profile.records.filter(x=>x.kind===k)){try{const g=Game.restore(r);if(!g.record.finished)continue;n++;if(g.position.draw)d++;else if(g.position.winner===0)w++;else l++}catch{/* Ignore incompatible records. */}}panel.append(el('p','',LABELS[k]+' · '+n+' partides · J1: '+w+' · J2: '+l+' · Taules: '+d))}parent.append(panel)
 }
 function statistics(parent:HTMLElement){heading(parent,'Estadístiques','Resultats acumulats del perfil');renderStatistics(parent,profile)}
-function resumeRecord(r:GameRecord){try{if(r.mode==='bot'&&!unlocked(profile,r.difficulty))return;cancel();resetTraining();challenge=null;game=Game.restore(r);kind=game.record.kind;mode=game.record.mode;difficulty=game.record.difficulty;recorded=game.record.finished;source=null;hint=undefined;profile.saved=structuredClone(game.record);persist();navigate('Partida');maybeBot()}catch{notice='No s’ha pogut recuperar la partida.';render()}}
+function resumeRecord(r:GameRecord){try{if(r.mode==='bot'&&!unlocked(profile,r.difficulty))return;cancel();resetTraining();challenge=null;game=Game.restore(r);kind=game.record.kind;mode=game.record.mode;difficulty=game.record.difficulty;humanSide=game.record.humanSide??0;recorded=game.record.finished;source=null;hint=undefined;profile.saved=structuredClone(game.record);persist();navigate('Partida');maybeBot()}catch{notice='No s’ha pogut recuperar la partida.';render()}}
 function settings(parent:HTMLElement){
  heading(parent,'Configuració','Desament i preferències');
  const p=el('section','panel');p.append(el('p','muted','El desament natiu és independent del clàssic. No s’ha modificat el progrés anterior.'));
