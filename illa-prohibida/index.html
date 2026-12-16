@@ -243,9 +243,11 @@ function refreshEvents(){
  if(floods.length)showToast('flood','INUNDACIÓ',floods.length===1?floods[0]:floods.length+' localitzacions inundades',floods.length>1?floods.join(' '):'Reforça la zona abans que s’enfonsi.');
  for(const m of good)showToast('good','TRESOR RECUPERAT',m,'En teniu '+s.found.length+' de 4.',I.treasures.find(c=>m.includes(c))||'');
 }
+function recordRatllaRank(won){if(room)return;try{const key="ratlla_rank_external_v1:illa",data=JSON.parse(localStorage.getItem(key)||"null")||{xp:0};const weight=[15,30,65,100][rankDifficulty]||15;data.xp=Math.max(0,(Number.isFinite(data.xp)?data.xp:0)+(won?weight:-Math.floor(weight/5)));localStorage.setItem(key,JSON.stringify(data))}catch{}}
+let rankDifficulty=0;
 function showOutcome(){
  if(s.status==='playing'||shownOutcome===s.status)return;
- shownOutcome=s.status;clearToasts();const won=s.status==='won';
+ shownOutcome=s.status;clearToasts();const won=s.status==='won';recordRatllaRank(won);
  $('outcomeBox').className='outcome-box '+(won?'win':'loss');$('outcomeIcon').textContent=won?'✦':'≈';
  $('outcomeTitle').textContent=won?'Victòria!':'Derrota de l’expedició';
  $('outcomeReason').textContent=s.reason;$('outcomeScore').textContent=s.found.length+'/4 tresors · '+s.round+' rondes · '+s.tiles.filter(t=>t.state===2).length+' localitzacions perdudes';
@@ -267,7 +269,7 @@ function playerName(i){return room?.seats[i]?.name||'Jugador '+(i+1)}
 function chosenName(){const name=$('nickname').value.trim().replace(/\s+/gu,' ').slice(0,20);if(!name){$('roleStatus').textContent='Escriu un sobrenom per jugar.';$('nickname').focus();return ''}try{localStorage.setItem('ratlla-island-nickname',name)}catch{}return name}
 function ownTurn(){return !room||!onlineLocked()&&seat===s.turn}
 function resetGameState(){motionSnapshot=null;clearToasts();$('outcome').hidden=true;shownOutcome='';mode='move';lastNormalMode='move';notice='';previousSeq=0;previousTiles=new Map();changedTiles=new Set();eventBatch=[]}
-function start(){if(room)return openSetup('online');resetGameState();const n=+$('count').value;const roles=chosenRoles.length===n?chosenRoles:null;s=I.create(n,+$('difficulty').value,Math.random,roles);resetChat();$('roleDialog').hidden=true;$('onlineBanner').hidden=true;$('chatMode').textContent='Missatges locals, només en aquesta partida i en aquest dispositiu.';render()}
+function start(){if(room)return openSetup('online');resetGameState();const n=+$('count').value;const roles=chosenRoles.length===n?chosenRoles:null;rankDifficulty=+$('difficulty').value;s=I.create(n,rankDifficulty,Math.random,roles);resetChat();$('roleDialog').hidden=true;$('onlineBanner').hidden=true;$('chatMode').textContent='Missatges locals, només en aquesta partida i en aquest dispositiu.';render()}
 function openSetup(kind){setupMode=kind;$('setupCount').value=$('count').value;$('setupDifficulty').value=$('difficulty').value;$('roleDialog').hidden=false;$('roleStatus').textContent='';if(kind==='local'){chosenRoles=[];$('roleTitle').textContent='Tria els exploradors';$('roleHelp').textContent='Selecciona '+$('count').value+' personatges diferents, per ordre de jugador.'}else{$('roleTitle').textContent='Expedició en línia';$('roleHelp').textContent='Crea una sala privada o entra amb el codi que t’han compartit.'}renderSetup()}
 function renderSetup(){
  const online=setupMode==='online';$('saveNickname').hidden=!online||!room;$('saveNickname').disabled=net?.readyState!==1;$('roomReady').hidden=!online||!room||room.state?.status==='playing';$('roomReady').disabled=!room||!room.seats[seat]||room.seats[seat].role===null||net?.readyState!==1;$('roomReady').textContent=room?.seats[seat]?.ready?'Deixar d’estar preparat':'Estic preparat';$('roomReady').className=room?.seats[seat]?.ready?'ready':'';$('inviteBox').hidden=!online||!room;$('inviteCode').textContent=room?.code||'';updateNetStatus();$('setupCount').disabled=online&&!!room;$('setupDifficulty').disabled=online&&!!room;if(online&&room){$('setupCount').value=String(room.count);$('setupDifficulty').value=String(room.difficulty)}$('roomControls').hidden=!online;$('roomLeave').hidden=!online||!room;$('roleOptions').replaceChildren();$('roomResume').disabled=!resumeTicket;
