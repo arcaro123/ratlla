@@ -24,7 +24,7 @@ export function canAssist(p:Economy,r:GameRecord,stock:'hints'|'undos'){return r
 export function assist(p:Economy,r:GameRecord,stock:'hints'|'undos'){if(!canAssist(p,r,stock))return false;if(r.mode==='practice')return true;if(p.items[stock]>0)p.items[stock]--;else p.points-=cost(r,stock);r.assisted=true;if(stock==='hints')r.hinted=true;return true}
 export function reward(p:Economy,r:GameRecord,pos:Position){
  if(r.mode!=='bot'||!r.finished||(!pos.draw&&pos.winner===null))return 0;
- const key=r.kind+':'+r.difficulty,rec=p.results[key]??(p.results[key]=[0,0,0]),win=pos.winner===0,draw=pos.draw;
+ const key=r.kind+':'+r.difficulty,rec=p.results[key]??(p.results[key]=[0,0,0]),win=pos.winner===(r.humanSide??0),draw=pos.draw;
  rec[win?0:draw?2:1]++;
  let earned=win?POINTS[r.difficulty]:draw?Math.max(1,Math.floor(POINTS[r.difficulty]/5)):0;
  if(earned){if(r.hinted)earned=1;else if(r.assisted)earned=Math.max(1,Math.floor(earned/2))}
