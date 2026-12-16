@@ -11,6 +11,7 @@
     "src/rules.js",
     "src/engine.ts",
     "src/ai.ts",
-    "src/coach.ts"
+    "src/coach.ts",
+    "src/mines.ts"
   ]
 }
