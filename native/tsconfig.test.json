@@ -25,6 +25,7 @@
     "src/training.ts",
     "src/legacy-games.ts",
     "src/quoridor.ts",
-    "src/ranks.ts"
+    "src/ranks.ts",
+    "src/cards.ts"
   ]
 }

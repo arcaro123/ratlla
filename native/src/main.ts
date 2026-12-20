@@ -1,4 +1,7 @@
 import './style.css';
+import './cards.css';
+import {CARD_GAMES,cardXP,renderCardGame} from './cards-ui.js';
+import type {CardGame} from './cards.js';
 import {renderQuoridor} from './quoridor-ui.js';
 import {rankFor,rankXP,RANKS} from './ranks.js';
 import {renderMines,stopMines} from './mines-ui.js';
@@ -42,7 +45,9 @@ function openExercise(k:BoardKind,goal:Exercise['goal'],personal=false){
 let saveWarning=false;
 function persist(){saveWarning=!save(profile)}
 function cancel(){request++;worker?.terminate();worker=null;busy=false}
-function navigate(page:string){cancelAcademy();stopTournament();stopOnline();stopMines();stopDino();cancel();screen=page;notice='';render()}
+function navigate(page:string){cancelAcademy();stopTournament();stopOnline();stopMines();stopDino();cancel();screen=page;notice='';render();
+ if(page==='Cartes'||page.startsWith('Cartes:')){const title=root.querySelector<HTMLElement>('main h1');if(title){title.tabIndex=-1;title.focus({preventScroll:true})}window.scrollTo(0,0)}
+}
 function human(g:Game){return training?0:g.record.humanSide??0}
 function start(k:BoardKind,m:GameRecord['mode'],d:Difficulty){
  cancel();resetTraining();challenge=null;kind=k;mode=k==='stratego'?'bot':m;difficulty=d;game=new Game(k,mode,d);if(mode==='bot')game.record.humanSide=k==='stratego'?0:humanSide;source=null;hint=undefined;notice='';recorded=false;screen='Partida';render();maybeBot();
@@ -116,17 +121,33 @@ function chooseCell(i:number){
  source=options.some(m=>m[0]===i)?i:null;render();
 }
 function heading(parent:HTMLElement,title:string,subtitle:string){const h=el('header','header');h.append(el('div','eyebrow','RATLLA · Versió web nativa'),el('h1','',title),el('p','muted',subtitle));parent.append(h)}
-function library(parent:HTMLElement){
- heading(parent,'Biblioteca','Jocs de taula i estratègia');
- function card(title:string,subtitle:string,cover:string,action:(()=>void)|string,glyph:string,aria?:string,rankKey?:string){
+function card(title:string,subtitle:string,cover:string,action:(()=>void)|string,glyph:string,aria?:string,rankKey?:string,xp?:number){
   const c=typeof action==='string'?el('a','game-card'):button('',action,'game-card');
   if(c instanceof HTMLAnchorElement&&typeof action==='string')c.href=action;
   if(aria)c.setAttribute('aria-label',aria);
   const visual=el('div','game-symbol'),im=el('img','game-cover');
   im.src=asset('home/'+cover);im.alt='';im.loading='lazy';im.decoding='async';
   im.onerror=()=>{visual.replaceChildren(document.createTextNode(glyph))};
-  visual.append(im);const label=el('div','card-label');label.append(el('strong','',title),el('small','',subtitle));if(rankKey){const {rank,next,xp}=rankFor(rankXP(profile,rankKey));const tag=el('span','rank-label',rank.name+' · '+xp+' XP');tag.style.color=rank.color;tag.title=next?'Següent rang: '+next.name+' ('+next.min+' XP)':'Rang màxim';label.append(tag)}else if(title!=='RATLLA clàssic')label.append(el('span','rank-label muted','Rang no disponible'));c.append(visual,label);return c
+  visual.append(im);const label=el('div','card-label');label.append(el('strong','',title),el('small','',subtitle));if(rankKey||xp!==undefined){const {rank,next,xp:total}=rankFor(xp??rankXP(profile,rankKey!));const tag=el('span','rank-label',rank.name+' · '+total+' XP');tag.style.color=rank.color;tag.title=next?'Següent rang: '+next.name+' ('+next.min+' XP)':'Rang màxim';label.append(tag)}else if(title!=='RATLLA clàssic')label.append(el('span','rank-label muted','Rang no disponible'));c.append(visual,label);return c
  }
+function cardGallery(){
+ const grid=el('div','library-grid card-library');
+ for(const g of CARD_GAMES)grid.append(card(g.name,g.subtitle,g.cover,()=>navigate('Cartes:'+g.id),g.glyph,g.name,undefined,cardXP(g.id)));
+ return grid;
+}
+function cardsScreen(parent:HTMLElement){
+ if(screen==='Cartes'){
+  heading(parent,'Cartes','Tria un joc de cartes i practica sense apostes.');
+  parent.append(cardGallery());
+  const notes=el('section','panel');notes.append(el('h2','','Els teus rangs de cartes'),el('p','muted','Cada joc té XP i rang propis: 12 XP per victòria i 3 per empat. Els resultats es desen en aquest navegador. No afecten els punts de la botiga.'));
+  parent.append(notes);return;
+ }
+ const g=CARD_GAMES.find(g=>'Cartes:'+g.id===screen);if(!g){navigate('Cartes');return}
+ heading(parent,g.name,g.subtitle);
+ renderCardGame(parent,g.id,()=>navigate('Cartes'));
+}
+function library(parent:HTMLElement){
+ heading(parent,'Biblioteca','Jocs de taula, cartes i estratègia');
  const cards=el('div','library-grid board-library');
  const glyph:Record<BoardKind,string>={morris:'● ─ ●',c4:'● ● ● ●',chess:'♞',go:'◉',shogi:'王',stratego:'⚑'};
  for(const k of KINDS)cards.append(card(LABELS[k],'Jugar o practicar',k+'_card.'+(k==='stratego'?'svg':'jpg'),()=>{kind=k;if(k==='stratego')mode='bot';navigate('Preparació')},glyph[k],undefined,k));
@@ -135,6 +156,7 @@ function library(parent:HTMLElement){
  const arcade=el('section','library-section'),arcadeCards=el('div','library-grid');
  arcadeCards.append(card('Buscamines','Rescat','mines_card.jpg',()=>navigate('Buscamines'),'◆','Buscamines · Rescat','mines'),card('Dino Run','Expedició','dino_card.jpg',()=>navigate('Dino Run'),'♞','Dino Run · Expedició','dino'));
  arcade.append(el('h2','','Arcade'),arcadeCards);parent.append(arcade);
+ const cardSection=el('section','library-section');cardSection.append(el('h2','','Cartes'),cardGallery());parent.append(cardSection);
  const other=el('section','library-section'),links=el('div','library-grid');
  links.append(card('RATLLA clàssic','Versió anterior','logo_celestial.png','https://arcaro123.github.io/ratlla/classic/','♛'));
  other.append(el('h2','','Altres jocs i serveis'),links);parent.append(other);const ranks=el('section','panel');ranks.append(el('h2','','Rangs individuals'),el('p','muted',RANKS.map(r=>r.name+' '+r.min+' XP').join(' · ')),el('p','muted','Els rangs de tauler es calculen amb victòries, empats i derrotes contra la IA segons dificultat. Dino Run i Buscamines utilitzen els rècords i reptes completats. Els rangs són locals al navegador, no classificacions en línia.'));parent.append(ranks)
@@ -252,13 +274,18 @@ function settings(parent:HTMLElement){
 }
 function render(){
  root.replaceChildren();const layout=el('div','layout'),sidebar=el('aside','sidebar'),nav=el('nav','nav'),parent=el('main','content');
- const brand=el('div','brand');const logo=el('img');logo.src=asset('home/logo_celestial.png');logo.alt='';brand.append(logo,el('span','','RATLLA'));sidebar.append(brand);for(const page of ['Biblioteca','Multijugador','Tornejos','Acadèmia','Editor','Historial','Desaments','Estadístiques','Botiga','Assoliments','Configuració'])nav.append(button(page,()=>navigate(page),screen===page?'active':''));
+ const brand=el('div','brand');const logo=el('img');logo.src=asset('home/logo_celestial.png');logo.alt='';brand.append(logo,el('span','','RATLLA'));sidebar.append(brand);for(const page of ['Biblioteca','Cartes','Multijugador','Tornejos','Acadèmia','Editor','Historial','Desaments','Estadístiques','Botiga','Assoliments','Configuració'])nav.append(button(page,()=>navigate(page),screen===page||page==='Cartes'&&screen.startsWith('Cartes:')?'active':''));
  if(game&&screen!=='Partida')nav.append(button('Partida actual',()=>{navigate('Partida');maybeBot()}));
  if(profile.saved&&(!game||game.record.mode==='practice'))nav.append(button('Reprendre partida',()=>resumeRecord(profile.saved!)));
  sidebar.append(el('div','point-balance','♛ '+profile.points+' punts'),nav,el('div','footer','RATLLA · versió web'));
- switch(screen){case 'Preparació':setup(parent);break;case 'Formació':setupFormation(parent);break;case 'Partida':match(parent);break;case 'Quoridor':heading(parent,'Quoridor','Arriba abans que el rival a la fila oposada');renderQuoridor(parent,()=>navigate('Biblioteca'),(win,d)=>{const key='quoridor:'+d;const r=profile.results[key]??(profile.results[key]=[0,0,0]);r[win?0:1]++;if(win)profile.points+=({easy:10,medium:30,hard:100})[d];persist();const b=root.querySelector('.point-balance');if(b)b.textContent='♛ '+profile.points+' punts'});break;case 'Dino Run':heading(parent,'Dino Run','Expedició · arcade');renderDino(parent,()=>navigate('Biblioteca'),(points,run)=>{profile.points+=points;const a=profile.arcade;a.runs++;a.coins+=run.coins;a.time=Math.max(a.time,Math.floor(run.seconds));a.best=Math.max(a.best,run.score);if(run.complete&&run.mode==='sprint')a.sprint++;if(run.complete&&run.mode==='expedition')a.expedition++;refreshAchievements(profile);persist();const b=root.querySelector('.point-balance');if(b)b.textContent='♛ '+profile.points+' punts'});break;case 'Buscamines':heading(parent,'Buscamines','Rescat · sis modalitats');renderMines(parent,()=>navigate('Biblioteca'),(points,level)=>{profile.points+=points;profile.arcade.mines[level]=(profile.arcade.mines[level]??0)+1;refreshAchievements(profile);persist();const b=root.querySelector('.point-balance');if(b)b.textContent='♛ '+profile.points+' punts'});break;case 'Multijugador':heading(parent,'Multijugador','Sales privades i espectadors');renderOnline(parent,()=>navigate('Biblioteca'),()=>navigate('Tornejos'));break;case 'Tornejos':heading(parent,'Tornejos privats','Lligues i eliminatòries de 2 a 8 participants');renderTournament(parent,()=>navigate('Multijugador'),()=>navigate('Biblioteca'));break;case 'Editor':heading(parent,'Editor de taulers','Crea, valida i comparteix posicions de pràctica.');renderEditor(parent,practicePosition,()=>navigate('Acadèmia'));break;case 'Acadèmia':academy(parent);break;case 'Desaments':heading(parent,'Partides desades','Deu espais per continuar les partides de tauler');renderSlots(parent,profile,game?.record??null,resumeRecord,persist);break;case 'Historial':history(parent);break;case 'Repetició':playback(parent);break;case 'Estadístiques':statistics(parent);break;case 'Botiga':heading(parent,'Botiga','Personalitza RATLLA amb punts de joc');renderShop(parent,profile,()=>{persist();const b=root.querySelector('.point-balance');if(b)b.textContent='♛ '+profile.points+' punts'});break;case 'Assoliments':heading(parent,'Assoliments','El teu progrés');renderAchievements(parent,profile);persist();break;case 'Configuració':settings(parent);break;default:library(parent)}
+ if(screen==='Cartes'||screen.startsWith('Cartes:'))cardsScreen(parent);
+ else switch(screen){case 'Preparació':setup(parent);break;case 'Formació':setupFormation(parent);break;case 'Partida':match(parent);break;case 'Quoridor':heading(parent,'Quoridor','Arriba abans que el rival a la fila oposada');renderQuoridor(parent,()=>navigate('Biblioteca'),(win,d)=>{const key='quoridor:'+d;const r=profile.results[key]??(profile.results[key]=[0,0,0]);r[win?0:1]++;if(win)profile.points+=({easy:10,medium:30,hard:100})[d];persist();const b=root.querySelector('.point-balance');if(b)b.textContent='♛ '+profile.points+' punts'});break;case 'Dino Run':heading(parent,'Dino Run','Expedició · arcade');renderDino(parent,()=>navigate('Biblioteca'),(points,run)=>{profile.points+=points;const a=profile.arcade;a.runs++;a.coins+=run.coins;a.time=Math.max(a.time,Math.floor(run.seconds));a.best=Math.max(a.best,run.score);if(run.complete&&run.mode==='sprint')a.sprint++;if(run.complete&&run.mode==='expedition')a.expedition++;refreshAchievements(profile);persist();const b=root.querySelector('.point-balance');if(b)b.textContent='♛ '+profile.points+' punts'});break;case 'Buscamines':heading(parent,'Buscamines','Rescat · sis modalitats');renderMines(parent,()=>navigate('Biblioteca'),(points,level)=>{profile.points+=points;profile.arcade.mines[level]=(profile.arcade.mines[level]??0)+1;refreshAchievements(profile);persist();const b=root.querySelector('.point-balance');if(b)b.textContent='♛ '+profile.points+' punts'});break;case 'Multijugador':heading(parent,'Multijugador','Sales privades i espectadors');renderOnline(parent,()=>navigate('Biblioteca'),()=>navigate('Tornejos'));break;case 'Tornejos':heading(parent,'Tornejos privats','Lligues i eliminatòries de 2 a 8 participants');renderTournament(parent,()=>navigate('Multijugador'),()=>navigate('Biblioteca'));break;case 'Editor':heading(parent,'Editor de taulers','Crea, valida i comparteix posicions de pràctica.');renderEditor(parent,practicePosition,()=>navigate('Acadèmia'));break;case 'Acadèmia':academy(parent);break;case 'Desaments':heading(parent,'Partides desades','Deu espais per continuar les partides de tauler');renderSlots(parent,profile,game?.record??null,resumeRecord,persist);break;case 'Historial':history(parent);break;case 'Repetició':playback(parent);break;case 'Estadístiques':statistics(parent);break;case 'Botiga':heading(parent,'Botiga','Personalitza RATLLA amb punts de joc');renderShop(parent,profile,()=>{persist();const b=root.querySelector('.point-balance');if(b)b.textContent='♛ '+profile.points+' punts'});break;case 'Assoliments':heading(parent,'Assoliments','El teu progrés');renderAchievements(parent,profile);persist();break;case 'Configuració':settings(parent);break;default:library(parent)}
  if(saveWarning)parent.prepend(el('p','notice','El navegador no ha pogut desar els canvis.'));
  layout.append(sidebar,parent);root.append(layout)
 }
-if(new URLSearchParams(location.search).has('torneig'))screen='Tornejos';else if(new URLSearchParams(location.search).has('sala'))screen='Multijugador';
+const params=new URLSearchParams(location.search);
+if(params.has('torneig'))screen='Tornejos';else if(params.has('sala'))screen='Multijugador';else if(params.has('cartes')){
+ const id=params.get('cartes') as CardGame|null;
+ screen=CARD_GAMES.some(g=>g.id===id)?'Cartes:'+id:'Cartes';
+}
 render();

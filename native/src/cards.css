@@ -1,0 +1,60 @@
+/* Shared game table for the three card games, inside the native RATLLA shell. */
+.cc-controls { display: flex; align-items: center; justify-content: space-between; gap: .55rem 1rem; flex-wrap: wrap; }
+.cc-controls button,.cc-actions button { min-height: 44px; }
+.cc-record { font-size: .88rem; margin: 0; }
+.cc-table {
+ display: grid; min-width: 0; gap: clamp(10px,2.4vw,24px); border: 1px solid #6b8375;
+ padding: clamp(12px,2.7vw,32px); border-radius: 14px; color: #f5eedb;
+ background: radial-gradient(ellipse at 50% 3%,#44705c55,transparent 65%),
+ repeating-linear-gradient(45deg,#d2e8cc07 0 1px,transparent 1px 5px),#182e26;
+ box-shadow: inset 0 0 35px #0c1713a0;
+}
+.cc-status { padding: .65rem .75rem; background: #15241d; border: 1px solid #899773; border-radius: 7px; color: #f1e4c5; margin: 0; font-weight: 750; }
+.cc-status[data-result=win] { border-color:#84b99f;color:#c5f8d7; }
+.cc-status[data-result=loss] { border-color:#dc948a;color:#ffd2c9; }
+.cc-board { display:grid; min-width:0; gap:12px; }
+.cc-hand-block { display:grid; min-width:0; gap:7px; margin:0; }
+.cc-hand-block h3, .cc-hand-label { margin: 0; }
+.cc-hand-label { color: #cad7c7; font-size: .88rem; }
+.cc-hand { display:flex; flex-wrap:wrap; gap:clamp(4px,1vw,10px); }
+.cc-card, button.cc-card {
+ aspect-ratio: 5/7; width: clamp(41px,11vw,74px); padding: 5px;
+ display: grid; grid-template-rows: auto 1fr; justify-items: center;
+ align-items: center; border: 1px solid #fff9; border-radius: 7px;
+ background:linear-gradient(150deg,#fff8eb,#dad6c8); color:#192625;
+ box-shadow:0 3px 8px #08130db0; font-family:Georgia,serif; font-weight:800;
+}
+button.cc-card { min-height:44px; }
+.cc-card.cc-warm { color:#8d2a34; }
+.cc-card.cc-down { background: repeating-linear-gradient(45deg,#314a48 0 4px,#284240 4px 8px); color:#ead3a2; border-color:#a69063; grid-template-rows: 1fr; }
+.cc-card .cc-rank { justify-self: start; font-size: clamp(.85rem,2.6vw,1.35rem); line-height:1; }
+.cc-card .cc-mark { font-size: clamp(1.05rem,3.8vw,2.2rem); line-height:1; }
+button.cc-card:hover:not(:disabled),button.cc-card[aria-pressed=true], button.cc-card.cc-playable {
+ background:#fcf1d2; color:#192625; border-color:#e4bd70;
+}
+button.cc-card.cc-warm:hover:not(:disabled),button.cc-card.cc-warm[aria-pressed=true],button.cc-card.cc-playable.cc-warm { color:#842730; }
+button.cc-card[aria-pressed=true] { outline:2px solid #f6cc79; outline-offset:2px; transform:translateY(-3px); }
+button.cc-card.cc-playable { outline:1px solid #ffe3a2; }
+button.cc-card:disabled { opacity:.63; }
+.cc-welcome { text-align:center; font:700 clamp(2.4rem,11vw,6rem)/1 Georgia,serif; color:#ddc18a; margin: .25em 0; }
+.cc-guide summary,.cc-log summary { cursor:pointer; font-weight:750; padding: 4px 0; min-height:33px; }
+.cc-guide p { margin:.55em 0; }
+.cc-piles { display:grid; gap:4px; background:#0f211a; border-radius:7px; padding:6px; border:1px solid #769675; }
+.cc-pile { display:grid; align-items:center; grid-template-columns:minmax(47px,.85fr) repeat(12,minmax(0,1fr)); gap:clamp(1px,.5vw,5px); }
+.cc-suit-name { color:#e7d8b7; font-size:clamp(.65rem,1.8vw,.9rem); overflow-wrap:anywhere; }
+.cc-slot { display:grid; place-items:center; aspect-ratio:5/6; max-height:40px; border:1px solid #596f5b; border-radius:3px; color:#aab8a7; font-size:clamp(.61rem,1.7vw,1rem); }
+.cc-slot.cc-six { border-color:#d6b77c; }
+.cc-slot.cc-filled { background:#ebe2cc; color:#243c2e; border-color:#efe4cd; font-weight:800; }
+.cc-opponents { list-style:none; margin:0; padding:0; display:flex; gap:6px; flex-wrap:wrap; color:#ece6ce; }
+.cc-opponents li { border:1px solid #718a72; background:#243c2d; border-radius:6px; padding:4px 8px; font-size:.82rem; }
+.cc-log { color:#c8d6c6; }
+.cc-log ol { margin:0; padding-inline-start:24px; }
+.cc-siset-hand { row-gap:8px; }
+.cc-setting { display:inline-flex; gap:7px; align-items:center; flex-wrap:wrap; font-weight:700; }
+.cc-setting select { min-height:44px; max-width:100%; }
+@media(max-width:480px){
+ .cc-pile { grid-template-columns:minmax(33px,2.55fr) repeat(12,minmax(0,1fr)); }
+ .cc-table .cc-suit-name { font-size:.61rem; }
+ .cc-card,button.cc-card { width:clamp(34px,10.5vw,50px); padding:3px; }
+ .cc-actions button { padding-inline:10px; }
+}

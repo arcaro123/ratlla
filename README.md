@@ -37,3 +37,9 @@ El menú principal incorpora l’emblema celestial facilitat pel jugador, amb fo
 - Biblioteca: emblema més gran, estadístiques al peu de la barra lateral, recuperació de les portades originals d’Escacs, Go, Shogi i Dino; 4 en ratlla conserva la portada millorada. Morris i Buscamines mantenen les portades de la versió premium, perquè no hi ha imatges originals independents incrustades per a aquests dos jocs.
 - Resultats: estil diferenciat segons victòria, derrota o resultat neutre, mantenint les dades i botons originals.
 - Conserva el domini i la ruta de publicació, i fes còpia de seguretat de les dades. No s’inclouen fitxers de desament nous.
+
+## Cartes a l’edició web nativa
+
+La secció **Cartes** de la barra lateral i de la biblioteca inclou Pòquer tancat, Siset i Blackjack. Són partides individuals amb un rival automàtic o un repartidor, sense apostes. Els resultats i els rangs de cada joc es desen al navegador i són independents dels punts de la botiga.
+
+A `native/`, executa `npm test` per comprovar les regles i `npm run build && npm run test:browser` per comprovar la navegació i una partida de cada joc al navegador.

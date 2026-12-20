@@ -20,17 +20,17 @@ const url='http://127.0.0.1:'+server.address().port+prefix;
 const reportDir=resolve('browser-report');await mkdir(reportDir,{recursive:true});const metrics={};
 let browser;const failures=[];
 try{
- browser=await chromium.launch({headless:true});
+ browser=await chromium.launch({headless:true,executablePath:process.env.RATLLA_TEST_CHROMIUM||undefined});
  const page=await browser.newPage({viewport:{width:1366,height:900}});
  page.on('pageerror',e=>failures.push(e.message));page.on('response',r=>{if(r.url().startsWith(url)&&r.status()>=400)failures.push(r.status()+' '+r.url())});
  const nav=name=>page.locator('nav').getByRole('button',{name,exact:true}).click();
  const button=name=>page.locator('main').getByRole('button',{name,exact:true});
  const started=performance.now();await page.goto(url);await page.locator('.game-card').first().waitFor();metrics.libraryReadyMs=Math.round(performance.now()-started);
- assert.equal(await page.locator('.game-card').count(),10);
+ assert.equal(await page.locator('.game-card').count(),13);
  assert.equal(await page.locator('.game-card[href*="CORONA-CEGA"],.game-card[href*="illa-prohibida"],.game-card[href*="selva-prohibida"]').count(),0);
  assert.equal(await page.locator('.game-card[href$="/ratlla/classic/"]').count(),1);
  assert.equal(await page.locator('.board-library .game-card').count(),7);
- assert.deepEqual(await page.locator('.library-grid').evaluateAll(grids=>grids.map(g=>getComputedStyle(g).gridTemplateColumns.split(' ').length)),[4,4,4]);
+ assert.deepEqual(await page.locator('.library-grid').evaluateAll(grids=>grids.map(g=>getComputedStyle(g).gridTemplateColumns.split(' ').length)),[4,4,4,4]);
  assert.ok(await page.locator('.game-card').evaluateAll(cards=>cards.every(c=>getComputedStyle(c).borderTopWidth==='1px'&&getComputedStyle(c).borderTopColor==='rgb(0, 0, 0)')));
  for(const image of await page.locator('.game-cover').all()){await image.scrollIntoViewIfNeeded();await image.evaluate(im=>im.decode())}
  await page.evaluate(()=>scrollTo(0,0));
@@ -54,6 +54,29 @@ try{
  await nav('Biblioteca');await button('Buscamines · Rescat').click();
  const first=page.locator('.mine-cell').first();await first.evaluate(e=>{e.dataset.smoke='original'});await first.click();assert.equal(await first.getAttribute('data-smoke'),'original');assert.ok(await page.locator('.mine-cell.opened').count()>0);
  await nav('Biblioteca');await button('Dino Run · Expedició').click();await page.locator('canvas').waitFor();await button('Salta').click();metrics.dino=await page.evaluate(()=>new Promise(resolve=>{let start=0,last=0,frames=0;const dt=[];function frame(now){if(!start){start=now;last=now} else{dt.push(now-last);last=now;frames++}if(now-start>=900){const sorted=dt.slice().sort((a,b)=>a-b);resolve({sampleMs:Math.round(now-start),rafFps:Math.round(frames*1000/(now-start)*10)/10,p95FrameMs:Math.round(sorted[Math.floor((sorted.length-1)*.95)]*10)/10})}else requestAnimationFrame(frame)}requestAnimationFrame(frame)}));await button('Pausa').click();assert.ok(await button('Reprendre').isVisible());await page.screenshot({path:resolve(reportDir,'dino.png'),fullPage:true});console.log('Arcade OK');
+ await nav('Cartes');assert.equal(await page.locator('.card-library .game-card').count(),3);
+ await button('Pòquer').click();await button('Repartir cartes').click();
+ const poker=page.locator('button.cc-card');await poker.nth(0).click();await poker.nth(1).click();await poker.nth(2).click();
+ assert.ok(await poker.nth(3).isDisabled());await button('Canviar 3 cartes').click();
+ assert.equal(await page.locator('.cc-down').count(),0);assert.ok(await button('Repartir una altra mà').isVisible());
+ const stat=await page.locator('.cc-record').textContent();
+ await button('← Tornar a Cartes').click();await button('Blackjack').click();
+ await button('Repartir cartes').click();if(await button('Plantar-se').isVisible())await button('Plantar-se').click();
+ assert.equal(await page.locator('.cc-down').count(),0);assert.ok(await button('Repartir una altra mà').isVisible());
+ await button('← Tornar a Cartes').click();await button('Siset').click();await page.getByLabel('Participants').selectOption('2');
+ await button('Començar partida').click();assert.equal(await page.locator('.cc-slot').count(),48);
+ for(let turn=0;turn<60&&!(await button('Nova partida').isVisible());turn++){
+  const firstLegal=page.locator('.cc-siset-hand button:not(:disabled)').first();
+  if(await firstLegal.count())await firstLegal.click();else await button('Passar torn').click();
+ }
+ assert.ok(await button('Nova partida').isVisible(),'Siset reaches an actual result');
+ const stored=await page.evaluate(()=>JSON.parse(localStorage.getItem('ratlla.cards.v1')));
+ for(const id of ['poker','blackjack','siset']) assert.equal(Object.values(stored[id]).reduce((a,b)=>a+b,0),1);
+ await page.reload();await nav('Cartes');await button('Pòquer').click();assert.equal(await page.locator('.cc-record').textContent(),stat);
+ await page.setViewportSize({width:320,height:680});await nav('Cartes');await button('Siset').click();await button('Començar partida').click();
+ assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'mobile card table horizontal overflow');
+ await page.screenshot({path:resolve(reportDir,'cards-mobile.png'),fullPage:true});
+ await page.setViewportSize({width:1366,height:900});console.log('Pòquer, Blackjack, Siset and local statistics OK');
  await nav('Acadèmia');await button('4 en ratlla').click();await button('Atac').click();await page.locator('.board.c4').waitFor({timeout:15000});assert.ok(await button('Resoldre').isVisible());await button('Resoldre').click();
  await nav('Editor');await button('Exportar codi').click();assert.match(await page.getByLabel('Codi de posició').inputValue(),/^RN1-/);
  await nav('Botiga');await button('Col·leccions').click();assert.ok(await page.getByRole('heading',{name:'Imperial',exact:true}).isVisible());
