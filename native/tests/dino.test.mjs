@@ -27,3 +27,19 @@ test('pickup multipliers and rewards',()=>{
 test('timed modes finish at their exact target',()=>{
  for(const [mode,limit] of [['sprint',60],['expedition',120]]){const g=new DinoRun(mode);g.started=true;g.frames=limit*60-1;g.step();assert.equal(g.complete,true);assert.equal(g.finished,true);assert.ok(g.reward>=10)}
 });
+
+test('low flying bird and drone hit standing runners but permit crouching and jumping',()=>{
+ for(const kind of ['bird','drone']){
+  for(const action of ['stand','duck','touch','jump']){
+   const g=new DinoRun('endless',()=>.5);g.started=true;g.spawnCD=1000;
+   // Use real obstacle placement so this also tests its height.
+   g.hazard(kind,X+112);
+   if(action==='duck')g.crouch();
+   if(action==='touch')g.crouch(true);
+   if(action==='jump')g.jump();
+   for(let frame=0;frame<50&&!g.finished;frame++)g.step();
+   assert.equal(g.finished,action==='stand',kind+' '+action);
+   if(action==='stand')assert.equal(g.hit,kind);else assert.equal(g.cleared,1,kind+' '+action);
+  }
+ }
+});

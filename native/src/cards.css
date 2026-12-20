@@ -58,3 +58,7 @@ button.cc-card:disabled { opacity:.63; }
  .cc-card,button.cc-card { width:clamp(34px,10.5vw,50px); padding:3px; }
  .cc-actions button { padding-inline:10px; }
 }
+
+.cc-opponent-last { display:block;color:#cad7c7; }
+.cc-siset-last { color:#ffe3a2;font-size:.86rem;font-weight:700;margin:0; }
+.cc-slot.cc-last-card { background:#f6cb76;color:#25332c;border-color:#fff1b1;outline:1px solid #fff1b1; }

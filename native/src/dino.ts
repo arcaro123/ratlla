@@ -3,6 +3,7 @@ export type DinoMode=keyof typeof DINO_MODES;
 export const SKINS=[['Verd clàssic',0,'#487e5c'],['Ambre',200,'#c07638'],['Glacial',500,'#4a93b8'],['Obsidiana',1000,'#5a5175'],['Maragda',1800,'#23a47b'],['Daurat',3000,'#cda43e']] as const;
 export const BIOMES=['Sabana','Canyó','Nit estrellada','Selva','Glacera','Volcà','Desert','Vall'];
 export const GROUND=550,X=125,W=700,STEP=1/60;
+export const canDuckUnder=(kind:string)=>kind==='bird'||kind==='drone';
 const HAZARDS={cactus:[26,57],double_cactus:[56,64],rock:[43,28],barrel:[34,34],bird:[56,25],jeep:[96,49],orb:[25,25],log:[68,26],highbird:[55,25],tumble:[38,38],arch:[82,36],crystal:[35,47],drone:[47,24]} as const;
 type HazardKind=keyof typeof HAZARDS;
 export interface Hazard {kind:HazardKind;x:number;y:number;w:number;h:number;vx:number;warn:number;passed:boolean;lane:boolean}
@@ -28,7 +29,7 @@ export class DinoRun{
  crouch(touch=false){if(this.finished||this.paused)return;this.started=true;if(touch)this.duckTimer=55;else this.duck=true;if(this.y<GROUND-1)this.vy=Math.max(this.vy,10)}
  pause(){if(!this.finished){this.paused=!this.paused;this.duck=false;this.duckTimer=0;this.accum=0}}
  private hazard(kind:HazardKind,x:number,floor=GROUND,lane=false){
- const [w,h]=HAZARDS[kind];let y=floor-h;if(kind==='bird')y=floor-37;if(kind==='highbird')y=floor-150;if(kind==='drone')y=floor-40;
+ const [w,h]=HAZARDS[kind];let y=floor-h;if(canDuckUnder(kind))y=floor-56;if(kind==='highbird')y=floor-150;
  this.hazards.push({kind,x,y,w,h,vx:kind==='orb'?7.5:-this.speed,warn:kind==='orb'?55:0,passed:false,lane})
  }
  private coinsAt(x:number,y:number,n=3){for(let i=0;i<n;i++)this.pickups.push({kind:'coin',x:x+i*32,y:y-(i%3===1?10:0)})}

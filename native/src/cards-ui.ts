@@ -145,7 +145,8 @@ export function renderCardGame(parent:HTMLElement,id:CardGame,back:()=>void){
  }
 
  function siset(){
-  let round:ReturnType<typeof newSiset>|null=null,count:2|3|4=4,log:string[]=[];
+  let round:ReturnType<typeof newSiset>|null=null,count:2|3|4=4,log:string[]=[],lastPlaced:Card|null=null,recentOpen=false;
+  const latest:string[]=[];
   const who=(p:number)=>p===0?'Tu':'Rival '+p;
   function advance(){
    if(!round)return;
@@ -158,16 +159,19 @@ export function renderCardGame(parent:HTMLElement,id:CardGame,back:()=>void){
   }
   function remember(){
    const last=round?.last;if(!last)return;
+   latest[last.who]=last.card?cardName(last.card,true):'Ha passat';
+   if(last.card)lastPlaced=last.card;
    log.push(who(last.who)+(last.card?' · '+cardName(last.card,true):' · Passa'));
    if(log.length>6)log.shift();
   }
-  function begin(){round=newSiset(count);log=[];advance();draw()}
+  function begin(){round=newSiset(count);log=[];latest.length=0;lastPlaced=null;recentOpen=false;advance();draw()}
   function act(c:Card|null){
    if(!round||round.turn!==0||round.winner!==null)return;
    const next=sisetMove(round,c);if(!next)return;
    round=next;remember();advance();draw();status.tabIndex=-1;status.focus({preventScroll:true});
   }
   function draw(){
+   recentOpen=board.querySelector<HTMLDetailsElement>('.cc-log')?.open??recentOpen;
    board.replaceChildren();actions.replaceChildren();
    if(!round){
     setStatus(status,'Sigues el primer a quedar-te sense cartes.');
@@ -177,8 +181,14 @@ export function renderCardGame(parent:HTMLElement,id:CardGame,back:()=>void){
     select.value=String(count);select.addEventListener('change',()=>{count=Number(select.value) as 2|3|4});label.append(select);
     actions.append(label,button('Començar partida',begin,'primary'));return;
    }
-   const opponents=el('ul','cc-opponents');round.hands.slice(1).forEach((h,i)=>opponents.append(el('li','',who(i+1)+' · '+h.length+(h.length===1?' carta':' cartes'))));
+   const opponents=el('ul','cc-opponents');round.hands.slice(1).forEach((h,i)=>{
+    const item=el('li','');item.append(el('span','',who(i+1)+' · '+h.length+(h.length===1?' carta':' cartes')));
+    if(latest[i+1])item.append(el('small','cc-opponent-last',latest[i+1]));
+    opponents.append(item);
+   });
    board.append(opponents);
+   const last=log.at(-1);
+   if(last)board.append(el('p','cc-siset-last','Última jugada: '+last));
    const piles=el('div','cc-piles');
    round.runs.forEach((run,suit)=>{
     const row=el('div','cc-pile');row.setAttribute('aria-label',SPANISH[suit]);
@@ -187,7 +197,12 @@ export function renderCardGame(parent:HTMLElement,id:CardGame,back:()=>void){
     for(let n=1;n<=12;n++){
      const present=!!run&&n>=run[0]&&n<=run[1],slot=el('span','cc-slot',spanishRanks[n]??String(n));
      if(n===6)slot.classList.add('cc-six');
-     if(present){slot.classList.add('cc-filled');slot.setAttribute('aria-label',cardName({rank:n,suit},true))}
+     if(present){
+      slot.classList.add('cc-filled');
+      const justPlaced=lastPlaced?.rank===n&&lastPlaced.suit===suit;
+      if(justPlaced)slot.classList.add('cc-last-card');
+      slot.setAttribute('aria-label',cardName({rank:n,suit},true)+(justPlaced?' · darrera carta col·locada':''));
+     }
      else slot.setAttribute('aria-hidden','true');
      row.append(slot);
     }
@@ -201,7 +216,7 @@ export function renderCardGame(parent:HTMLElement,id:CardGame,back:()=>void){
     cards.append(makeCard(c,true,()=>act(c),{playable:allowed,disabled:!allowed}));
    }
    hand.append(cards);board.append(hand);
-   const recent=el('details','cc-log');recent.append(el('summary','','Últimes jugades'));
+   const recent=el('details','cc-log');recent.open=recentOpen;recent.append(el('summary','','Últimes jugades'));
    const list=el('ol');[...log].reverse().forEach(t=>list.append(el('li','',t)));recent.append(list);board.append(recent);
    if(round.winner!==null){showResult(status,round.winner===0?'win':'loss',round.winner===0?'T’has quedat sense cartes.':who(round.winner)+' s’ha quedat sense cartes.');actions.append(button('Nova partida',()=>{round=null;draw()},'primary'))}
    else{

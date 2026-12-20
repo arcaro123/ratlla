@@ -7,6 +7,7 @@ import {rankFor,rankXP,RANKS} from './ranks.js';
 import {renderMines,stopMines} from './mines-ui.js';
 import {renderDino,stopDino} from './dino-ui.js';
 import {Game} from './engine.js';
+import {GO_MAX_MOVES,GO_KOMI,goSummary} from './rules.js';
 import {renderEditor} from './editor-ui.js';
 import {renderOnline,stopOnline} from './online-ui.js';
 import {renderTournament,stopTournament} from './tournament-ui.js';
@@ -54,6 +55,10 @@ function start(k:BoardKind,m:GameRecord['mode'],d:Difficulty){
 }
 function status(g:Game){
  if(g.position.draw)return 'Taules';
+ if(g.position.kind==='go'){
+  const side=(g.position.winner??g.position.side)===0?'les negres':'les blanques';
+  return (g.position.winner===null?'Torn de ':'Victòria de ')+side;
+ }
  if(g.position.winner!==null)return 'Victòria del jugador '+(g.position.winner+1);
  return 'Torn del jugador '+(g.position.side+1);
 }
@@ -163,6 +168,7 @@ function library(parent:HTMLElement){
 }
 function setup(parent:HTMLElement){
  heading(parent,LABELS[kind],'Configura la partida');const panel=el('section','panel');
+ if(kind==='go')panel.append(el('p','muted','Go 9 × 9 · La partida acaba amb dos passos seguits o al límit de '+GO_MAX_MOVES+' torns, comptant els passos. Komi de '+String(GO_KOMI).replace('.',',')+' punts per a les blanques.'));
  panel.append(el('h2','','Modalitat'));const row=el('div','row');for(const [m,name] of [['local','Dos jugadors'],['bot','Contra la IA'],['practice','Pràctica lliure']] as const)row.append(button(name,()=>{mode=m;if(m==='bot'&&!unlocked(profile,difficulty))difficulty='hard';render()},mode===m?'active':'',kind==='stratego'&&m!=='bot'));panel.append(row);
  if(mode==='bot'&&kind!=='stratego'){const colors=el('div','row');colors.append(el('strong','','Color i ordre'),button('Jugador 1 · Primer',()=>{humanSide=0;render()},humanSide===0?'active':''),button('Jugador 2 · Segon',()=>{humanSide=1;render()},humanSide===1?'active':''));panel.append(colors)}
  panel.append(el('h2','','Dificultat'));const l=el('div','row');for(const d of Object.keys(levels) as Difficulty[])l.append(button(levels[d]+(mode==='bot'&&!unlocked(profile,d)?' · 2000 punts':''),()=>{difficulty=d;render()},difficulty===d?'active':'',mode==='bot'&&!unlocked(profile,d)));panel.append(l,button('Començar partida',()=>{if((kind==='stratego'||mode==='bot')&&!unlocked(profile,difficulty)){difficulty='hard';render();return}if(kind==='stratego'){formation=new Game(kind,'bot',difficulty);formationSource=null;navigate('Formació')}else start(kind,mode,difficulty)},'primary'));parent.append(panel)
@@ -184,13 +190,29 @@ function setupFormation(parent:HTMLElement){
  },'primary'),button('Enrere',()=>navigate('Preparació')));
  p.append(row);parent.append(p)
 }
+function goInfo(p:Position){
+ const info=el('section','go-info');
+ if(p.winner===null){
+  info.append(el('p','muted','Torns: '+p.count+' / '+GO_MAX_MOVES));
+  if(p.passes===1)info.append(el('p','notice','El torn anterior s’ha passat. Un altre pas acaba la partida.'));
+  else if(p.count>=GO_MAX_MOVES-10)info.append(el('p','notice','Queden '+(GO_MAX_MOVES-p.count)+' torns abans del recompte. Els passos també compten.'));
+  return info;
+ }
+ const final=goSummary(p);
+ const points=(n:number)=>n.toLocaleString('ca-ES');
+ const why=final.reason==='passes'?'Dos passos consecutius.':final.reason==='limit'?'Límit de '+GO_MAX_MOVES+' torns.':'Partida acabada.';
+ info.append(el('h3','','Recompte final'),el('p','muted','Motiu: '+why),
+  el('p','','Negres: '+points(final.black)+' punts'),
+  el('p','','Blanques: '+points(final.whiteTotal)+' punts ('+points(final.white)+' + '+points(final.komi)+' de komi)'));
+ return info;
+}
 function match(parent:HTMLElement){
  if(!game){library(parent);return}
  const g=game;heading(parent,LABELS[g.record.kind],status(g));const layout=el('div','match'),surface=el('section','panel'),tools=el('aside','panel');
  const locked=busy||Boolean(challenge&&challengeDone)||g.record.finished||((training||g.record.mode==='bot')&&g.position.side!==human(g));
  surface.append(board(g.position,{source,legal:g.legal(),onCell:chooseCell,locked,hint,last:g.record.moves.at(-1)}));
  if(g.position.kind==='shogi'&&!locked)surface.append(hand(g.position,source,i=>{source=i;render()}));
- tools.append(el('h2','','Partida'),el('p','muted','Jugades: '+g.record.moves.length),el('p','muted',g.record.mode==='bot'?'IA · '+levels[g.record.difficulty]:g.record.mode==='practice'?'Pràctica sense progrés':'Dos jugadors'));
+ tools.append(el('h2','','Partida'),g.position.kind==='go'?goInfo(g.position):el('p','muted','Jugades: '+g.record.moves.length),el('p','muted',g.record.mode==='bot'?'IA · '+levels[g.record.difficulty]:g.record.mode==='practice'?'Pràctica sense progrés':'Dos jugadors'));
  const live=el('p','notice',notice||status(g));live.setAttribute('aria-live','polite');tools.append(live);
  if(g.record.finished&&g.record.mode==='bot'&&g.position.winner===human(g)&&profile.equipped.fx!=='none'&&profile.motion){const fx=el('div','victory-fx');const symbol:Record<string,string>={confetti:'◆',stars:'★',bubbles:'○',snow:'❄',sparks:'✦',petals:'❋',coins:'●',aurora:'≈',celestial:'✧',gold_rain:'✺'};for(let i=0;i<8;i++){const span=el('span','',symbol[profile.equipped.fx]??'✦');span.style.animationDelay=(i*.12)+'s';fx.append(span)}tools.append(fx)}
  if(g.position.kind==='go')tools.append(button('Passar torn',()=>apply(null),'',locked));
@@ -253,7 +275,7 @@ function history(parent:HTMLElement){
 function playback(parent:HTMLElement){
  if(!replay){history(parent);return}heading(parent,'Repetició',LABELS[replay.kind]);
  try{const g=Game.restore({...replay,moves:replay.moves.slice(0,replayStep)});const p=el('section','panel');p.append(board(g.position,{source:null,legal:[],locked:true,onCell:()=>{}}));const row=el('div','row');
- row.append(button('Anterior',()=>{replayStep--;render()},'',replayStep===0),el('span','',replayStep+' / '+replay.moves.length),button('Següent',()=>{replayStep++;render()},'',replayStep===replay.moves.length),button('Historial',()=>navigate('Historial')));p.append(row);parent.append(p)}
+ row.append(button('Anterior',()=>{replayStep--;render()},'',replayStep===0),el('span','',replayStep+' / '+replay.moves.length),button('Següent',()=>{replayStep++;render()},'',replayStep===replay.moves.length),button('Historial',()=>navigate('Historial')));p.append(row);if(g.position.kind==='go')p.append(goInfo(g.position));parent.append(p)}
  catch{parent.append(el('p','notice','La repetició no és vàlida.'))}
 }
 function previousStatistics(parent:HTMLElement){

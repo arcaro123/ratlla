@@ -1,4 +1,4 @@
-import {DinoRun,DINO_MODES,SKINS,GROUND,X,W,BIOMES,type DinoMode} from './dino.js';
+import {DinoRun,DINO_MODES,SKINS,GROUND,X,W,BIOMES,canDuckUnder,type DinoMode} from './dino.js';
 import {el,button,asset} from './dom.js';
 const images=new Map<string,HTMLImageElement>();
 let invalidate:()=>void=()=>{};
@@ -30,7 +30,8 @@ export function renderDino(parent:HTMLElement,back:()=>void,onFinish:(points:num
    const art=['rock','log'].includes(h.kind)?image('gameplay/'+h.kind+'.png'):null;if(art){c.drawImage(art,h.x,h.y,h.w,h.h);continue}
    const green=h.kind.includes('cactus')||h.kind==='tumble';rect(h.x,h.y,h.w,h.h,green?'#507a49':h.kind==='crystal'?'#6f99b3':'#62554c');
    rect(h.x+3,h.y+3,Math.max(1,h.w-6),Math.max(2,h.h*.2),green?'#8aab61':'#b9a489');
-   if(['bird','highbird','drone'].includes(h.kind)){c.fillStyle='#ddd0ac';c.beginPath();c.moveTo(h.x+10,h.y+10);c.lineTo(h.x-7,h.y-9);c.lineTo(h.x+27,h.y+8);c.fill()}
+   if(canDuckUnder(h.kind)||h.kind==='highbird'){c.fillStyle='#ddd0ac';c.beginPath();c.moveTo(h.x+10,h.y+10);c.lineTo(h.x-7,h.y-9);c.lineTo(h.x+27,h.y+8);c.fill()}
+   if(canDuckUnder(h.kind)&&h.x+h.w>X){const mx=h.x+h.w/2,my=h.y-22,close=h.x-(X+54)<=game.speed*42;const dark='#192e32',gold='#ffecac';c.fillStyle=close?gold:dark;c.beginPath();c.arc(mx,my,14,0,Math.PI*2);c.fill();c.strokeStyle=gold;c.lineWidth=2;c.stroke();c.fillStyle=close?dark:gold;c.font='bold 20px system-ui';c.textAlign='center';c.fillText('↓',mx,my+7);c.textAlign='left'}
   }
   for(const p of game.pickups){c.fillStyle=p.kind==='coin'?'#e7bd53':p.kind==='shield'?'#63c5d2':p.kind==='magnet'?'#ce6962':'#9e7ad7';c.beginPath();c.arc(p.x,p.y,10,0,Math.PI*2);c.fill();c.strokeStyle='#fff4c4';c.lineWidth=2;c.stroke();if(p.kind!=='coin'){c.fillStyle='#173238';c.font='bold 10px sans-serif';c.textAlign='center';c.fillText(p.kind==='double'?'x2':p.kind==='shield'?'S':'M',p.x,p.y+4);c.textAlign='left'}}
   const pr=game.rect(),color=SKINS[skin][2],h=pr.h; c.save();if(game.invuln&&Math.floor(game.frames/5)%2)c.globalAlpha=.35;
@@ -53,6 +54,7 @@ export function renderDino(parent:HTMLElement,back:()=>void,onFinish:(points:num
  }
  const jump=button('Salta',()=>{game.jump();redraw();canvas.focus()},'primary'),duck=button('Ajup-te',()=>{game.crouch(true);redraw()}),pause=button('Pausa',()=>{game.pause();last=0;redraw();updateHUD()}),restart=button('Reiniciar',()=>reset(game.mode));
  controls.append(jump,duck,pause,restart,button('Biblioteca',back));
+ const controlsGuide=el('p','muted','Salta els obstacles de terra. Quan un ocell baix o un dron amb ↓ s’acosti, ajup-te just abans que arribi i mantén ↓ fins que passi. Al mòbil, toca «Ajup-te» quan el cercle de la fletxa es torni groc. Si estàs a l’aire, ajupir-te et fa baixar de pressa.');
  function keydown(e:KeyboardEvent){if(e.ctrlKey||e.altKey||e.metaKey||!['Space','ArrowUp','ArrowDown','KeyP'].includes(e.code))return;if(e.target instanceof HTMLButtonElement&&e.code==='Space')return;e.preventDefault();if(e.repeat)return;if(e.code==='Space'||e.code==='ArrowUp')game.jump();else if(e.code==='ArrowDown')game.crouch();else game.pause();last=0;redraw()}
  function keyup(e:KeyboardEvent){if(e.code==='ArrowDown'){game.duck=false;redraw()}}
  function blur(){game.duck=false;if(game.started&&!game.paused&&!game.finished)game.pause();last=0;redraw()}
@@ -61,5 +63,5 @@ export function renderDino(parent:HTMLElement,back:()=>void,onFinish:(points:num
  window.addEventListener('keydown',keydown);window.addEventListener('keyup',keyup);window.addEventListener('blur',blur);
  canvas.addEventListener('pointerdown',()=>{game.jump();canvas.focus()});
  cleanup=()=>{alive=false;invalidate=()=>{};cancelAnimationFrame(animation);document.removeEventListener('visibilitychange',visibility);window.removeEventListener('keydown',keydown);window.removeEventListener('keyup',keyup);window.removeEventListener('blur',blur)};
- refreshModes();refreshSkins();panel.append(modes,hud,canvas,message,controls,el('h3','','Aspectes desbloquejables'),skins,el('p','muted','Espai / ↑: saltar · ↓: ajupir-se · P: pausa.'));parent.append(panel);updateHUD();redraw()
+ refreshModes();refreshSkins();panel.append(modes,hud,canvas,message,controls,controlsGuide,el('h3','','Aspectes desbloquejables'),skins,el('p','muted','Espai / ↑: saltar · ↓: ajupir-se · P: pausa.'));parent.append(panel);updateHUD();redraw()
 }

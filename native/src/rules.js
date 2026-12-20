@@ -74,6 +74,13 @@ function area(b){
  }
  return out;
 }
+export const GO_MAX_MOVES=160;
+export const GO_KOMI=7.5;
+export function goSummary(g){
+ const [black,white]=area(g.b);
+ return {black,white,komi:GO_KOMI,whiteTotal:white+GO_KOMI,
+  reason:g.winner===null?null:g.passes>=2?'passes':g.count>=GO_MAX_MOVES?'limit':null};
+}
 function go(g,m){
  const s=g.side+1,b=g.b.slice();
  if(m===null)g.passes++;
@@ -84,7 +91,7 @@ function go(g,m){
   if(!group(b,m)[1].size||g.history[key(b)])return false;
   g.b=b;g.history[key(b)]=1;g.passes=0;
  }
- if(g.passes>=2||g.count+1>=160){const [black,white]=area(g.b);g.winner=black>white+7.5?0:1}
+ if(g.passes>=2||g.count+1>=GO_MAX_MOVES){const [black,white]=area(g.b);g.winner=black>white+GO_KOMI?0:1}
  return true;
 }
 function slides(b,f,s,n,dirs){
@@ -254,7 +261,7 @@ function tournamentBot(g,random=Math.random){
    rows.push([i,score]);
   }
   if(!rows.length)return null;
-  if(g.passes&&g.count>50){const a=area(g.b);if(side===0?a[0]>a[1]+7.5:a[0]<=a[1]+7.5)return null}
+  if(g.passes&&g.count>50){const a=area(g.b);if(side===0?a[0]>a[1]+GO_KOMI:a[0]<=a[1]+GO_KOMI)return null}
   return pick(rows);
  }
  if(g.kind==="chess"||g.kind==="shogi"){
