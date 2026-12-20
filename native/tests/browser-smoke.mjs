@@ -26,7 +26,9 @@ try{
  const nav=name=>page.locator('nav').getByRole('button',{name,exact:true}).click();
  const button=name=>page.locator('main').getByRole('button',{name,exact:true});
  const started=performance.now();await page.goto(url);await page.locator('.game-card').first().waitFor();metrics.libraryReadyMs=Math.round(performance.now()-started);
- assert.equal(await page.locator('.game-card').count(),14);
+ assert.equal(await page.locator('.game-card').count(),10);
+ assert.equal(await page.locator('.game-card[href*="CORONA-CEGA"],.game-card[href*="illa-prohibida"],.game-card[href*="selva-prohibida"]').count(),0);
+ assert.equal(await page.locator('.game-card[href$="/ratlla/classic/"]').count(),1);
  assert.equal(await page.locator('.board-library .game-card').count(),7);
  assert.deepEqual(await page.locator('.library-grid').evaluateAll(grids=>grids.map(g=>getComputedStyle(g).gridTemplateColumns.split(' ').length)),[4,4,4]);
  assert.ok(await page.locator('.game-card').evaluateAll(cards=>cards.every(c=>getComputedStyle(c).borderTopWidth==='1px'&&getComputedStyle(c).borderTopColor==='rgb(0, 0, 0)')));
