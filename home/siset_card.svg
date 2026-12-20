@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360" viewBox="0 0 640 360">
+ <defs>
+ <radialGradient id="felt" cx=".49" cy=".2" r=".8"><stop stop-color="#375842"/><stop offset="1" stop-color="#212b20"/></radialGradient>
+ <linearGradient id="paper" x2="1" y2="1"><stop stop-color="#fff5df"/><stop offset="1" stop-color="#d9cdb9"/></linearGradient>
+ <pattern id="grid" width="28" height="28" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+  <path d="M0 0H28M0 0v28" stroke="#d2dd89" stroke-opacity=".14"/>
+ </pattern>
+ </defs>
+ <rect width="640" height="360" fill="url(#felt)"/><rect width="640" height="360" fill="url(#grid)"/>
+ <rect x="18" y="15" width="604" height="330" rx="19" fill="none" stroke="#d2dd89" stroke-opacity=".45"/>
+ <path d="M62 50h53m-53 0v33m516-33h-53m53 0v33M62 310h53m-53 0v-33m516 33h-53m53 0v-33" stroke="#d2dd89" fill="none" stroke-opacity=".62"/>
+ <ellipse cx="320" cy="180" rx="183" ry="127" fill="none" stroke="#d2dd89" stroke-opacity=".26"/>
+ <g transform="translate(255.0 180) rotate(-17.0)">
+    <rect x="-58" y="-83" width="116" height="166" rx="12" fill="#121619" opacity=".55" transform="translate(5 8)"/>
+    <rect x="-58" y="-83" width="116" height="166" rx="12" fill="url(#paper)" stroke="#fff4e2" stroke-width="2"/>
+    <rect x="-51" y="-76" width="102" height="152" rx="8" fill="none" stroke="#95866d" opacity=".55"/>
+    <g fill="#644323" font-family="Georgia, serif" font-weight="700" text-anchor="middle">
+     <text x="-35" y="-50" font-size="24">5</text><text x="0" y="24" font-size="68">◉</text>
+     <text x="-35" y="-50" font-size="24" transform="rotate(180)">5</text>
+    </g></g><g transform="translate(320.0 180) rotate(0.0)">
+    <rect x="-58" y="-83" width="116" height="166" rx="12" fill="#121619" opacity=".55" transform="translate(5 8)"/>
+    <rect x="-58" y="-83" width="116" height="166" rx="12" fill="url(#paper)" stroke="#fff4e2" stroke-width="2"/>
+    <rect x="-51" y="-76" width="102" height="152" rx="8" fill="none" stroke="#95866d" opacity=".55"/>
+    <g fill="#644323" font-family="Georgia, serif" font-weight="700" text-anchor="middle">
+     <text x="-35" y="-50" font-size="24">6</text><text x="0" y="24" font-size="68">◉</text>
+     <text x="-35" y="-50" font-size="24" transform="rotate(180)">6</text>
+    </g></g><g transform="translate(385.0 180) rotate(17.0)">
+    <rect x="-58" y="-83" width="116" height="166" rx="12" fill="#121619" opacity=".55" transform="translate(5 8)"/>
+    <rect x="-58" y="-83" width="116" height="166" rx="12" fill="url(#paper)" stroke="#fff4e2" stroke-width="2"/>
+    <rect x="-51" y="-76" width="102" height="152" rx="8" fill="none" stroke="#95866d" opacity=".55"/>
+    <g fill="#644323" font-family="Georgia, serif" font-weight="700" text-anchor="middle">
+     <text x="-35" y="-50" font-size="24">7</text><text x="0" y="24" font-size="68">◉</text>
+     <text x="-35" y="-50" font-size="24" transform="rotate(180)">7</text>
+    </g></g>
+ </svg>
