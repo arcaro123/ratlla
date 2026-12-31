@@ -10,3 +10,28 @@ test('winning turn and legal bot',()=>{const s={...initial(),pawns:[13,76]};asse
 test('ranks are independent and retained',()=>{const p=economy();p.results['quoridor:hard']=[10,0,0];assert.equal(rankXP(p,'quoridor'),450);assert.equal(rankFor(450).rank.name,'Or');assert.equal(rankXP(p,'chess'),0);assert.equal(economy(p).results['quoridor:hard'][0],10)});
 
 test('external ranks read independent local results',()=>{globalThis.localStorage={getItem:k=>JSON.stringify(k==='cc.stats.v15'?{win:10,loss:5}:k.endsWith(':catan')?{xp:75}:{xp:0})};try{const p=economy();assert.equal(rankXP(p,'catan'),75);assert.equal(rankXP(p,'kronos'),180);assert.equal(rankXP(p,'illa'),0)}finally{delete globalThis.localStorage}});
+
+test('hard blocks an immediate loss instead of taking a step that looks good',()=>{
+ const s={...initial(),pawns:[13,58],turn:1};
+ const copy=structuredClone(s),action=bot(s,'hard');
+ assert.ok('wall' in action);
+ const next=play(s,action);
+ assert.ok(next);
+ assert.ok(!moves(next).some(c=>c<9));
+ assert.deepEqual(s,copy);
+});
+test('all levels recognize winning jumps; hard does not give one away',()=>{
+ const canWin={...initial(),pawns:[63,54],turn:1};
+ const jump={...initial(),pawns:[10,19],turn:1};
+ for(const level of ['easy','medium','hard']){
+  assert.equal(play(canWin,bot(canWin,level))?.winner,1);
+ }
+ const hard=bot(jump,'hard'),next=play(jump,hard);
+ assert.ok(next);
+ assert.ok(moves(next).every(i=>i>=9));
+
+});
+test('wall-less bot wins a playable race rather than losing a tempo',()=>{
+ const s={...initial(),pawns:[22,40],remaining:[0,0],turn:0};
+ assert.deepEqual(bot(s,'hard'),{cell:13});
+});

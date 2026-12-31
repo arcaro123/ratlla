@@ -51,6 +51,68 @@ try{
   await page.screenshot({path:resolve(reportDir,'board-'+i+'.png'),fullPage:true});console.log('Board '+i+' OK');
  }
  await nav('Biblioteca');await button('Quoridor').click();assert.equal(await page.locator('.q-cell').count(),81);await button('Dos jugadors').click();await page.locator('.q-cell').nth(67).click();assert.ok((await page.locator('.q-cell').nth(67).getAttribute('class')).includes('white'));await button('Mur horitzontal').click();await page.locator('.q-wall-target').first().click();assert.equal(await page.locator('.q-wall').count(),1);
+ // Test the same Quoridor entry point used by the installed launchers.
+ for(const viewport of [{width:1366,height:900},{width:390,height:844}]){
+  await page.setViewportSize(viewport);await nav('Biblioteca');await button('Quoridor').click();
+  await button('Difícil').click();
+  await page.locator('.q-cell').nth(67).click();
+  await page.getByText(/^Torn: Blanques/).waitFor();
+  assert.ok(await page.locator('.q-cell.white').getAttribute('aria-label').then(label=>label.includes('8, 5')));
+  assert.ok((await page.locator('.q-wall').count())>0||!(await page.locator('.q-cell.black').getAttribute('aria-label')).includes('1, 5'),'the bot moved or placed a wall');
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'Quoridor horizontal overflow');
+  await button('Nova partida').click();
+  assert.ok((await page.locator('.q-cell.black').getAttribute('aria-label')).includes('1, 5'));
+ }
+ await page.setViewportSize({width:1366,height:900});console.log('Quoridor hard worker, restart and mobile board OK');
+ // Controlled rival routes exercise the actual reward and result UI.
+ const endPage=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
+ endPage.on('pageerror',e=>failures.push(e.message));
+ let routeMode='wait';
+ await endPage.route(/quoridor\.worker-[\w-]+\.js(?:\?.*)?$/,async route=>{
+  const code=routeMode==='wait'
+   ?'self.onmessage=e=>self.postMessage({action:{cell:e.data.state.pawns[1]===4?3:4}})'
+   :'self.onmessage=e=>{const p=e.data.state.pawns[1];self.postMessage({action:{cell:p===67?77:p+9}})}';
+  await route.fulfill({contentType:'text/javascript',body:code});
+ });
+ const endButton=name=>endPage.locator('main').getByRole('button',{name,exact:true});
+ const endCell=index=>endPage.locator('.q-cell').nth(index);
+ const waitWhite=()=>endPage.getByText(/^Torn: Blanques/).waitFor();
+ const readProfile=()=>endPage.evaluate(()=>JSON.parse(localStorage.getItem('ratlla_native_v1')));
+ await endPage.goto(url);
+ await endButton('Quoridor').click();await endButton('Difícil').click();
+ for(const index of [75,66,57,48,39,30,21,12,3]){
+  await endCell(index).click();
+  if(index!==3)await waitWhite();
+ }
+ const finish=endPage.locator('.q-result');
+ await endPage.getByRole('heading',{name:'Victòria!',exact:true}).waitFor();
+ assert.equal(await finish.evaluate(e=>document.activeElement?.id),'q-result-title');
+ assert.match(await finish.innerText(),/Punts guanyats\s+\+100/);
+ assert.match(await finish.innerText(),/Torns\s+17/);
+ assert.ok(await endPage.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'Quoridor victory mobile horizontal overflow');
+ const won=(await readProfile()).results['quoridor:hard'];
+ assert.deepEqual(won,[1,0,0]);
+ await endButton('Veure el tauler').click();assert.ok(await endPage.locator('.quoridor-board').isVisible());
+ await endButton('Veure el resultat').click();
+ assert.deepEqual((await readProfile()).results['quoridor:hard'],won);
+ await endButton('Juga una altra partida').click();assert.ok(await endPage.locator('.quoridor-board').isVisible());
+ await endPage.setViewportSize({width:1366,height:900});
+ routeMode='race';
+ for(const [i,index] of [75,76,75,76,75,76,75,76].entries()){
+  await endCell(index).click();
+  if(i<7)await waitWhite();
+ }
+ await endPage.getByRole('heading',{name:'Has perdut',exact:true}).waitFor();
+ assert.deepEqual((await readProfile()).results['quoridor:hard'],[1,1,0]);
+ await endButton('Juga una altra partida').click();await endButton('Dos jugadors').click();
+ for(const index of [75,3,66,4,57,3,48,4,39,3,30,4,21,3,12,4,3]){
+  await endCell(index).click();
+ }
+ await endPage.getByRole('heading',{name:'Guanyen les blanques!',exact:true}).waitFor();
+ assert.ok(!(await finish.innerText()).includes('Punts guanyats'));
+ assert.deepEqual((await readProfile()).results['quoridor:hard'],[1,1,0]);
+ await endPage.close();console.log('Quoridor victory, defeat, local result, reward once and rematch OK');
+
  await nav('Biblioteca');await button('Buscamines · Rescat').click();
  const first=page.locator('.mine-cell').first();await first.evaluate(e=>{e.dataset.smoke='original'});await first.click();assert.equal(await first.getAttribute('data-smoke'),'original');assert.ok(await page.locator('.mine-cell.opened').count()>0);
  await nav('Biblioteca');await button('Dino Run · Expedició').click();await page.locator('canvas').waitFor();await button('Salta').click();metrics.dino=await page.evaluate(()=>new Promise(resolve=>{let start=0,last=0,frames=0;const dt=[];function frame(now){if(!start){start=now;last=now} else{dt.push(now-last);last=now;frames++}if(now-start>=900){const sorted=dt.slice().sort((a,b)=>a-b);resolve({sampleMs:Math.round(now-start),rafFps:Math.round(frames*1000/(now-start)*10)/10,p95FrameMs:Math.round(sorted[Math.floor((sorted.length-1)*.95)]*10)/10})}else requestAnimationFrame(frame)}requestAnimationFrame(frame)}));await button('Pausa').click();assert.ok(await button('Reprendre').isVisible());await page.screenshot({path:resolve(reportDir,'dino.png'),fullPage:true});console.log('Arcade OK');
