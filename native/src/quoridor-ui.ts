@@ -5,7 +5,7 @@ let activeWorker:Worker|null=null;
 export function stopQuoridor(){activeWorker?.terminate();activeWorker=null}
 export function renderQuoridor(parent:HTMLElement,back:()=>void,onResult:(win:boolean,d:QDifficulty)=>number){
  let state=initial(),mode:'local'|'bot'='bot',level:QDifficulty='medium',tool:'move'|'h'|'v'='move',notice='',started=false,busy=false,plies=0,earned=0,showResult=false;
- const panel=el('section','panel'),board=el('div','quoridor-board'),hud=el('p','muted'),message=el('p','notice'),levelInfo=el('p','muted'),settings=el('div','row'),controls=el('div','row'),result=el('section','q-result');
+ const panel=el('section','panel q-game'),board=el('div','quoridor-board'),hud=el('p','muted'),message=el('p','notice'),levelInfo=el('p','muted'),settings=el('div','row'),controls=el('div','row'),result=el('section','q-result');
  result.setAttribute('aria-labelledby','q-result-title');
  board.setAttribute('role','group');board.setAttribute('aria-label','Tauler Quoridor');message.setAttribute('aria-live','polite');
  function focusResult(){result.querySelector('h2')?.focus()}

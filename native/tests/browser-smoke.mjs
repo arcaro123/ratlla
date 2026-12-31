@@ -86,6 +86,7 @@ try{
  }
  const finish=endPage.locator('.q-result');
  await endPage.getByRole('heading',{name:'Victòria!',exact:true}).waitFor();
+ assert.ok(!(await endPage.locator('.quoridor-board').isVisible()),'result hides the finished board until requested');
  assert.equal(await finish.evaluate(e=>document.activeElement?.id),'q-result-title');
  assert.match(await finish.innerText(),/Punts guanyats\s+\+100/);
  assert.match(await finish.innerText(),/Torns\s+17/);
